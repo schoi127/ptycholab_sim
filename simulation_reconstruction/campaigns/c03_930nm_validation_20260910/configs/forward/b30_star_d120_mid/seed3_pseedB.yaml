@@ -1,0 +1,199 @@
+# b30_star_d120_mid/seed3_pseedB - cal_center_B30_closure; jobs/b30/b30_make_manifest.py
+sweep:
+  enabled: false
+geometry:
+  mirror_to_pinhole_m: 3.89
+  mirror_focus_from_mirror_m: 5.2
+  pinhole_to_sample_m: 0.01
+  sample_to_detector_m: 5.39
+beam_after_mirror:
+  model: equivalent_curved_wave
+  incident_gaussian_fwhm_um: 250.0
+  aberration:
+    astigmatism_rad: 0.025
+    coma_rad: 0.0
+    reference_radius_um: 6.0
+partial_coherence:
+  enabled: true
+  model: gaussian_source_image
+  mode: convolution
+  angular_fwhm_urad: 120.0
+  kernel_truncate_sigma: 4.0
+energy:
+  model: realistic_ga_lmj_1kev_bin
+  center_eV: 9250.0
+  bin_min_eV: 8750.0
+  bin_max_eV: 9750.0
+  n_samples: 7
+  sample_mode: quantile
+  integration: summed
+  detector_resolution_fwhm_eV: 0.0
+  mirror_bandpass_sigma_eV: 5000.0
+  continuum_fraction_in_bin: 0.3
+  continuum_shape: flat
+  lines:
+  - name: Ga_Ka1
+    center_eV: 9250.6
+    relative_weight: 0.6613
+    intrinsic_fwhm_eV: 2.6
+  - name: Ga_Ka2
+    center_eV: 9223.8
+    relative_weight: 0.3387
+    intrinsic_fwhm_eV: 2.9
+pinhole:
+  diameter_um: 5.0
+  thickness_um: 50.0
+  multislice_steps: 4
+  edge_transition_nm: 20.0
+  ellipticity: 0.006
+  center_offset_x_nm: 0.0
+  center_offset_z_nm: 0.0
+  taper_half_angle_mrad: 0.0
+  wall_material:
+    name: W
+    ref_energy_eV: 9250.0
+    delta_ref: 3.4011e-05
+    beta_ref: 2.2643e-06
+    delta_power: 2.326
+    beta_power: 3.671
+detector:
+  pixels_x: 264
+  pixels_z: 264
+  pixel_size_um: 48.0
+  oversample: 4
+  background_counts_per_pixel: 0.0
+sample:
+  pattern: au_on_sinx_siemens_star
+  n_star: 72
+  outer_sep_um: 2.0
+  inner_sep_um: 0.025
+  edge_blur_sigma_nm: 12.0
+  save_truth_maps: true
+  truth_crop_margin_um: 6.0
+  save_first_position_mask_png: true
+  membrane:
+    name: SiNx
+    thickness_nm: 200.0
+    delta_ref: 7.5834e-06
+    beta_ref: 8.6628e-08
+    delta_power: 2.014
+    beta_power: 4.03
+    thickness_rms_fraction: 0.005
+    corr_len_um: 2.0
+  gold:
+    name: Au
+    thickness_nm: 500.0
+    delta_ref: 3.5042e-05
+    beta_ref: 2.7747e-06
+    delta_power: 2.089
+    beta_power: 3.631
+    thickness_rms_fraction: 0.01
+    corr_len_um: 1.2
+  center_offset_um:
+  - 0.0
+  - 0.0
+scan:
+  nx: 30
+  nz: 30
+  step_um: 1.0
+  trajectory: snake
+  center_on_origin: true
+mixed_state:
+  enabled: false
+temporal:
+  subframes_per_position: 4
+  half_split_mode: binomial_thinning
+  raw_frame_rate_hz: 400.0
+stability:
+  enabled: true
+  correlation_length_positions: 60.0
+  rms_shift_nm: 100.0
+  rms_tilt_urad: 0.82
+  rms_intensity_fraction: 0.0091
+  shared_coupling_shift_tilt: 0.45
+  shared_coupling_intensity: 0.4
+  outlier_events:
+  - position_index_1based: 131
+    intensity_scale: 0.733
+    extra_tilt_x_urad: 0.35
+    extra_tilt_z_urad: -0.1
+  - position_index_1based: 132
+    intensity_scale: 0.957
+  suggest_remove_positions_below_fraction: 0.82
+photon_statistics:
+  pinhole_flux_photons_per_s: 5000.0
+  exposure_s: 140.0
+  detector_qe: 0.746298
+  poissonize: true
+  rng_seed: 20260991
+  counts_rng_seed: 751263991
+  write_half_datasets: true
+  noiseless_output: round_uint32
+reconstruction_prior:
+  write_probe_init_h5: true
+  filename: probe_at_sample_plane.h5
+  model: simplified_truth_like_probe
+  full_angle_mrad: 1.0
+  defocus_mm: 10.0
+  gaussian_fwhm_um: 5.0
+  width_error_fraction: 0.05
+  phase_error_fraction: 0.06
+  simplified_soft_edge_sigma_nm: 12.0
+  simplified_aberration_scale: 0.25
+  simplified_pinhole_multislice_steps: 1
+  simplified_blur_sigma_px: 0.9
+  simplified_truth_blend: 0.18
+  write_truth_probe_h5: true
+  truth_filename: truth_probe_debug.h5
+benchmark:
+  primary_metric: even_odd_frc_and_psd
+  target_full_period_nm: 930.0
+  acceptable_full_period_range_nm:
+  - 744.0
+  - 1116.0
+  target_half_pitch_nm: 465.0
+  acceptable_half_pitch_range_nm:
+  - 372.0
+  - 558.0
+  notes:
+  - PAPER-FOV n72 family (C159), nohalo arm, d060 (Delta-theta 60.0 urad).
+  - n_star 36 -> 72, with outer_sep_um 4.0 -> 2.0 and inner_sep_um 0.05 -> 0.025.
+  - 'THE THREE MOVE TOGETHER BY DESIGN. The helper treats *_sep_um as a HALF period
+    (r = sep/(pi/n)), so to read the paper''s stated 4 um outer and 50 nm inner spoke
+    separations as FULL PERIODS the half-periods must be 2.0 um and 25 nm. Because
+    36*4.0 = 72*2.0 and 36*0.05 = 72*0.025, the star''s PHYSICAL EXTENT is unchanged:
+    r_out = 45.84 um and r_in = 0.573 um, exactly as before. Only the spoke count
+    doubles. Same star, finer spokes.'
+  - sample.center_offset_um = [18.17, 24.16] um puts the star centre 29.78 um from
+    the scan centre in the Fig. 2b direction; local full period at the FOV = 2*pi*29.78/72
+    = 2.599 um against the 2.63 um measured from Fig. 2b/2c.
+  - 'nohalo arm: no screen, the offset-and-spokes control'
+  - 'Inherited unchanged from dtheta_v2: PB-MID, verified Fig. 4 drift, ladder seeds,
+    20x20, binomial halves, truth maps.'
+performance:
+  fft_workers: 8
+  float_dtype: float32
+  complex_dtype: complex64
+output:
+  out_root: ${PTYCHOLAB_SIM_ROOT}/campaigns/c03_930nm_validation_20260910/20_forward/b30_star_d120_mid/seed3_pseedB
+  h5_dataset: /entry/instrument/eiger_3/data
+  compression: gzip
+  overwrite: true
+  save_png: true
+  save_open_beam_h5: true
+notes:
+- C03-037 c03 anchor first-pass calibration series.
+- 'b30_star_d120_mid seed3_pseedB: B30 centred star n72, 30x30 @ 1 um, dtheta 120,
+  PB-MID; counts_rng_seed 751263991; rng_seed 20260991 (star roughness identical to
+  the 20x20 runs; NEW 900-frame drift timeline shared by all B30 runs).'
+- 'Parent: c02 paperfov_n72 nohalo__d060.yaml, used READ-ONLY as a template.'
+- 'New counts seeds so no frame is shared with any c02 run: 230260991 + 10*rung_index
+  + (0 halo | 1 nohalo), B arm = A + 5e8.'
+- Halves are c03 binomial_thinning. Change 17 engine.
+- 'C03-082 Delta-theta EXTENSION ladder (qa/C03_EXT_LADDER_PREREG.md): d120 =
+  120.0 urad FWHM, calibration rung.'
+- 'Template: c03 cal_paperfov nohalo__d090.yaml (C03-037) transformed; only angular_fwhm_urad
+  / counts_rng_seed / out_root / notes differ (asserted).'
+- cal_center_B30_closure (qa/B30_CLOSURE_PREREG.md); template = cal_paperfov/nohalo__d120.yaml
+  (working anchor); only center_offset_um / scan.nx / scan.nz / counts_rng_seed [/
+  image object keys] / out_root / notes differ (asserted).

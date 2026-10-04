@@ -1,0 +1,24 @@
+# Third-party packages imported by the code in this repository (Python 3.10 or later).
+# The lower bounds are the versions recorded for the simulation and reconstruction runs;
+# the evaluation ran with the newer versions listed at the end of this file.
+numpy>=2.2.6
+scipy>=1.15.3
+h5py>=3.15.1
+PyYAML>=6.0.3
+matplotlib>=3.10.8
+scikit-image>=0.25.2
+tqdm
+
+# GPU reconstruction only (simulation_reconstruction/core/gpu/rpie_gpu.py, which the
+# reconstruction generators also load): CuPy for CUDA 12.x on an NVIDIA GPU.
+# Version used for the runs:
+#   pip install cupy-cuda12x==14.2.0
+
+# Recorded environments
+# (1) Simulation and reconstruction: Linux x86-64, Python 3.10.19, CUDA 12.1, NVIDIA A100 80GB PCIe;
+#     numpy 2.2.6, scipy 1.15.3, h5py 3.15.1, PyYAML 6.0.3, matplotlib 3.10.8, scikit-image 0.25.2,
+#     cupy-cuda12x 14.2.0, tqdm (version not recorded).
+# (2) Evaluation: macOS arm64, Python 3.14.4; numpy 2.5.1, scipy 1.18.1, h5py 3.16.0, PyYAML 6.0.3,
+#     matplotlib 3.11.1, scikit-image 0.26.0.
+# The spectral line data and optical constants written into the configuration files were taken
+# from xraydb 4.5.8; xraydb is not imported by the code and is not needed to run it.
