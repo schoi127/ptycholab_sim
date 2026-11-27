@@ -1,0 +1,306 @@
+# P1b-01-b30_N1_seed1_pseedB -- campaign c04_oe_revision_20261111 (revision), derived from the c03 configuration below
+# parent: campaigns/c03_930nm_validation_20260910/configs/recon/T8_b30_N1_cells_d120_mid_seed1_pseedB.yaml
+# arm: standard reconstruction (c03 production settings, no factor changed)
+# keys changed vs parent: ['input.datasets', 'output.out_root']
+input:
+  data_root: ${PTYCHOLAB_SIM_ROOT}/campaigns/c03_930nm_validation_20260910/20_forward/b30_N1_cells_d120_mid/seed1_pseedB
+  datasets:
+  - h5_half_A
+  - h5_half_B
+  positions_tsv: positions.tsv
+  probe_h5: ${PTYCHOLAB_SIM_ROOT}/campaigns/c02_batey930_20260907/00_geometry/probe_model/probe_geom_model.h5
+  open_beam_h5: open_beam_detector.h5
+  used_config_yaml: used_config.yaml
+  simulation_summary_json: simulation_summary.json
+  recommended_bad_positions_txt: recommended_bad_positions.txt
+  position_instability_summary_tsv: position_instability_summary.tsv
+  stability_timeline_tsv: stability_timeline.tsv
+  dataset_name: null
+  file_glob: '*.h5'
+  preload_all_data: true
+filtering:
+  auto_exclude_recommended_bad_positions: true
+  manual_exclude_file_idx: null
+  manual_exclude_file_txt: null
+  exclude_if_frame_sum_fraction_of_open_below: null
+  write_excluded_positions_report: true
+geometry:
+  energy_eV: null
+  detector_pixel_um: null
+  detector_pixels_x: null
+  detector_pixels_z: null
+  detector_oversample: null
+  sample_to_detector_m: null
+reconstruction:
+  method: rPIE
+  n_iterations: 500
+  beta_object: 0.7
+  beta_probe: 0.04
+  alpha_object: 0.1
+  alpha_probe: 0.12
+  update_probe_start_iter: 12
+  update_probe_stop_iter: 500
+  shuffle_each_iteration: true
+  random_seed: 12345
+  object_extra_margin_px: 96
+  object_size_px: null
+  object_size_multiple: 32
+  object_reset_outside_illumination: true
+  illumination_reset_threshold_rel: 1.0e-06
+  dtype: complex64
+  fft_workers: -1
+  initial_object: ones
+  initial_probe: from_probe_h5
+  probe_phase_perturb_std_rad: 0.0
+  probe_amp_blur_sigma_px: 0.0
+  enforce_probe_support: true
+  probe_support_threshold_rel: 0.02
+  probe_support_dilation_px: 12
+  probe_support_blur_sigma_px: 4.0
+  clip_object_amplitude: true
+  clip_min: 0.05
+  clip_max: 1.05
+  max_frames: null
+half_dataset_independence:
+  enabled: false
+  apply_only_to_half_datasets: true
+  dataset_seed_offsets:
+    h5_full: 0
+    h5_half_A: 10001
+    h5_half_B: 20002
+    h5_half_A_epoch: 10001
+    h5_half_B_epoch: 20002
+  save_diagnostics: true
+  object_phase_std_rad: 0.045
+  object_amp_std: 0.015
+  object_corr_len_px: 14.0
+  probe_phase_std_rad: 0.025
+  probe_amp_std: 0.01
+  probe_corr_len_px: 10.0
+  correction_position_jitter_nm: 24.0
+  correction_tilt_jitter_urad: 0.045
+  correction_fluence_jitter_rel: 0.02
+  correction_corr_len_positions: 1.3
+  reapply_probe_support_after_jitter: true
+correction:
+  enabled: true
+  apply_position_correction: true
+  apply_tilt_correction: true
+  apply_fluence_correction: true
+  initialize_from_position_instability_summary: false
+  initialize_from_stability_timeline: false
+  beam_shift_to_sample_correction_sign: -1.0
+  tilt_sign_from_summary: 1.0
+  position_init_clip_nm: 350.0
+  tilt_init_clip_urad: 1.2
+  fluence_init_clip_rel:
+  - 0.75
+  - 1.25
+  fallback_tilt_init_from_open_beam_centroid: true
+  open_beam_centroid_threshold_rel: 0.02
+  open_beam_centroid_damping: 0.3
+  open_beam_centroid_sigma_px: 2.0
+  open_beam_centroid_window_rel: 0.35
+  iterative_fluence_refinement:
+    enabled: true
+    start_iter: 1
+    every: 1
+    stop_iter: null
+    damping: 0.18
+    clip_step_fraction: 0.05
+    clip_total_rel:
+    - 0.7
+    - 1.3
+    recompute_global_scale_every: 1
+  iterative_tilt_refinement:
+    enabled: true
+    start_iter: 12
+    every: 6
+    stop_iter: 36
+    sigma_px: 2.0
+    window_rel: 0.35
+    update_damping: 0.15
+    clip_step_urad: 0.05
+    clip_total_urad: 1.2
+  correction_field_smoothing:
+    enabled: true
+    every: 6
+    sigma_positions: 0.9
+    fields:
+    - tilt_x_rad
+    - tilt_z_rad
+    - fluence_rel
+  save_initial_corrections_tsv: true
+  save_final_corrections_tsv: true
+  position_refinement:
+    enabled: true
+    start_iter: 20
+    every: 1
+    stop_iter: null
+    damping: 0.7
+    clip_step_nm: 15.0
+    clip_total_nm: 350.0
+    tikhonov: 0.001
+    min_grad_power_rel: 1.0e-06
+    synthetic_test:
+      enabled: false
+      rms_nm: 100.0
+      ar1_rho: 0.8
+      seed: 777
+regularization:
+  object_resolution_guardrail:
+    enabled: true
+    start_iter: 1
+    stop_iter: 60
+    start_half_period_nm: 1200.0
+    end_half_period_nm: 40.0
+    order: 6
+    mix: 0.85
+    background_real: 1.0
+    background_imag: 0.0
+  probe_resolution_guardrail:
+    enabled: true
+    start_iter: 1
+    stop_iter: 60
+    start_half_period_nm: 900.0
+    end_half_period_nm: 40.0
+    order: 6
+    mix: 0.22
+analysis:
+  save_png: true
+  save_every: 100
+  save_stxm_png: true
+  crop_illumination_threshold_rel: 0.02
+  compute_half_frc: true
+  frc_channel: phase
+  frc_threshold: half-bit
+  phase_unwrap: true
+  phase_valid_amplitude_threshold: 0.05
+  frc_window: tukey
+  frc_tukey_alpha: 0.25
+  frc_detrend_mode: quadratic
+  frc_plot_x_axis: full_period_nm
+  frc_overlap_resampling:
+    enabled: true
+    min_overlap_samples_axis: 16
+    target_pixel_size_mode: coarser
+    interpolation_order: 1
+  resolution_center_mode: zero
+  resolution_manual_center_um:
+  - 0.0
+  - 0.0
+  resolution_robust_shift_percentiles:
+  - 1.0
+  - 99.0
+  psd_analysis:
+    enabled: true
+    write_psd_ready_mat: true
+    mat_filename: psd_ready.mat
+    mode: phase
+    normalize_01: true
+    use_object_crop_full: true
+    roi_um: null
+    use_positions_crop: false
+    window: tukey
+    nbins: 600
+    min_samples_per_bin: 32
+    nyq_safety_native: 0.98
+    fmin_eval: 5.0
+    save_png: true
+  star_aware_psd:
+    enabled: true
+    n_star: 36
+    radius_range_um: null
+    period_range_full_nm:
+    - 700.0
+    - 1300.0
+    annulus_soft_edge_um: 0.15
+    phase_unwrap: true
+    detrend_mode: quadratic
+    window: tukey
+    tukey_alpha: 0.25
+    nbins: 600
+    min_samples_per_bin: 32
+    fit_band_cycles_per_um:
+    - 0.45
+    - 2.2
+    floor_band_fraction_of_nyq:
+    - 0.8
+    - 0.97
+    save_png: true
+    save_h5: true
+    save_mat: true
+  spoke_contrast:
+    enabled: true
+    n_star: 36
+    radius_range_um: null
+    period_range_full_nm:
+    - 500.0
+    - 1800.0
+    n_radii: 400
+    n_theta: 2048
+    smooth_window: 11
+    smooth_polyorder: 2
+    threshold_michelson: 0.15
+    min_consecutive: 5
+    quantiles:
+    - 10.0
+    - 90.0
+    save_png: true
+    save_h5: true
+    save_mat: true
+  headline_resolution:
+    enabled: true
+    method_preference:
+    - spoke_contrast
+    - star_aware_psd
+    - frc
+    write_overlay_png: true
+    overlay_filename: object_final_resolution_overlay.png
+    save_summary_json: true
+  frc_cutoff_rule:
+    mode: sustained_downcrossing
+    min_full_period_nm_search: 250.0
+    max_full_period_nm_search: 5000.0
+    smooth_window: 9
+    smooth_polyorder: 2
+    require_peak_margin: 0.05
+    sustain_bins: 4
+    ignore_first_bins: 3
+output:
+  out_root: ${PTYCHOLAB_SIM_ROOT}/campaigns/c04_oe_revision_20261111/30_recon/P1b-01-b30_N1_seed1_pseedB
+  overwrite: false
+  write_reconstruction_h5: true
+  write_reconstruction_mat: false
+  write_benchmark_resolution_summary: true
+common_canvas:
+  enabled: true
+  extra_margin_px: 24
+  crop_pad_px: 12
+  use_filtered_nominal_positions: true
+  use_probe_for_crop: true
+gpu:
+  device: 0
+  resume: true
+  checkpoint_every: 25
+  checkpoint_time_s: 1800
+  png_every: 100
+  png_workers: 1
+  quiet_progress: false
+  output_dataset_aliases:
+    h5_full: full
+    h5_half_A: even
+    h5_half_B: odd
+mixed_state:
+  n_modes: 1
+  basis: tilt
+  angular_fwhm_urad: null
+  modes_init_npz: false
+  force_multimode_path: false
+  orthogonalize_every: 10
+dataset_overrides: {}
+partial_coherence:
+  mode: blur_aware_rl
+  sigma_comp_px: null
+  truncate: 4.0
+  kernel_from_data: false

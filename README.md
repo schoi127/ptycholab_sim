@@ -9,6 +9,32 @@ The repository has two parts. Each part keeps the directory layout of its origin
 
 `MANIFEST.csv` lists every code and configuration file (43 Python files, 304 YAML configuration files and 6 CSV dataset manifests) with its sha256, size in bytes, pipeline stage, role and the paper items that depend on it.
 
+## Revision of the manuscript (November 2026)
+
+The revised manuscript adds new noise realizations and one-off reconstruction experiments (campaign `c04_oe_revision_20261111`) and several analyses requested in review. The forward model and the GPU reconstruction are the versions already in this repository; the revision changed only configurations. The added files are:
+
+| Path | Content |
+|:--|:--|
+| `simulation_reconstruction/campaigns/c04_oe_revision_20261111/jobs/a100/configs/` | Reconstruction (119) and forward (59) configurations of the revision runs, each derived from a c03 configuration by changing only the keys listed in its header and in `config_diffs.csv`. |
+| `.../c04_oe_revision_20261111/jobs/a100/run_manifest.csv` | Run list of the reconstruction server with the status, start and end of every job (223 done, 6 not run). |
+| `.../c04_oe_revision_20261111/05_sidecars/truth_positions/` | True scan positions used by the reconstructions that start from them (arms T1 and T2). |
+| `.../c04_oe_revision_20261111/jobs/postcheck.py` | Technical acceptance of a finished job: iterations completed, finite arrays, requested setting applied. |
+| `simulation_reconstruction/campaigns/c02_batey930_20260907/00_geometry/mode_count_crosscheck.json` | Mode counts of the partially coherent illumination read by the coherence table. |
+| `evaluation_analysis/revision_oe/scripts/` | Analysis code of the revision (below). |
+| `evaluation_analysis/local_frc_study/.../metadata/run_inventory.json`, `_workspace/.../revision_2/reports/recommended_controls.json` | Run records of the first analysis that bind the evaluation to the September runs. |
+| `evaluation_analysis/_workspace/.../tables/*.csv` and `revision_*/tables/*.csv` (13 tables) | Result tables of the first analysis, read by the revision scripts for cross-checks against the submitted values. |
+
+Run stages of the campaign: P1a-P1c, new half-data reconstructions and realizations of the existing conditions; P3, the two photon-count levels at 150 and 181.818 µrad; P4, the angular-spread series; P5, new realizations of the reference star condition; P2a-P2d, the one-off experiments (true positions with and without position refinement, nominal positions without refinement, 2000 iterations, angular-spread kernel off); R0, server reruns of three first-analysis datasets.
+
+### Analysis code of the revision
+
+`evaluation_analysis/revision_oe/scripts/` uses the same environment variables as the rest of the repository and writes its outputs below `PTYCHO_REVISION_OUT` (default `evaluation_analysis/revision_oe/results/`). `evalchain/` collects the evaluation functions of the first analysis (verbatim copies of functions of the released scripts in `evaluation_analysis/`) for import by the other scripts.
+
+- `confirm/rederive_confirm.py --out <folder>` computes the statistics of the new realizations that decide the statements of Sections 3.1-3.3: membership and fixed order of the realizations of each condition (`rederive_members.py`), half-data FRC crossings with their rank classes, fixed-ring FRC values, circular phase errors, C_GT and C_res', order-statistic medians and bootstrap intervals, the stratified rank permutation test of the photon-count effect, Spearman's rho over the 13 angular widths, and the fine-band analysis of the 417 nm ring with registration. `confirm/rederive_p2.py --out <folder>` computes the one-off experiments. Both read the reconstructions below `PTYCHOLAB_SIM_ROOT` and the run list above.
+- Analyses on the data of the first analysis: sub-pixel registration (`run_registration.py <condition>`, `run_registration_bands.py`, `write_registration_tables.py`, `run_ring_fidelity.py`; Sec. 2.5, Supplement 1, S7), FRC sensitivity to smoothing and to the choice of realizations (`run_frc_sensitivity.py`), coherence length, mode number and pinhole tables (`coherence_table.py`; Sec. 2.2), quantities of the ground truth alone (`gt_only_quantities.py`), half-data FRC of the phantoms by region (`phantom_frc_regions.py`, `phantom_object_summary.py`; Sec. 3.4), the angular-series rank correlation (`angular_rank_correlation.py`), convergence over the saved checkpoints and the drift diagnosis (`convergence_checkpoints.py`, `drift_diagnosis.py`; Supplement 1, S8) and the phase-wrap flags (`count_wrap_flags.py`).
+
+The statistics of the new realizations reported in the paper were first computed by a separate evaluation program that also handled the run control of the analysis (frozen inputs, logging); that run-control code is not part of this repository. The scripts in `confirm/` were run on the same data alongside it: run again from this repository on the original data, they reproduce all 9,669 values of the decision statistics and all 824 values of the one-off experiments exactly. Not covered by `confirm/` are a few descriptive tables of that program: the FRC variants with other smoothing, the registration of mean images, the null test with unrelated ground truths for the new realizations and the region analysis of the new phantom realizations. Figure scripts and the generator that wrote the revision configurations are not included; the configurations are given as written. Identifiers in output fields and check labels (for example `prereg 4.6` or `A-58`) refer to sections and decisions of the internal analysis plan.
+
 ## Layout
 
 ```text

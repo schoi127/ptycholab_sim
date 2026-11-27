@@ -1,0 +1,115 @@
+{
+ "artefact": "cross-check of the pre-registered mixed-state mode counts",
+ "authored": "2026-09-08",
+ "author": "sim-engineer",
+ "decision": "C123",
+ "convention_under_test": "60_eval/MULTIMODE_CONVENTION_c02.md (analytic GSM, F=0.95)",
+ "reference": "numerical Mercer diagonalisation of the config-derived aperture-plane J on the real hard-edged 5 um pinhole (make_coherent_modes.py)",
+ "two_compounding_differences": {
+  "xi_convention": "prereg uses lambda/Delta-theta; van Cittert-Zernike Gaussian rms is lambda/(2 pi sigma_theta), 2.67x smaller. A larger xi overstates coherence.",
+  "aperture_model": "prereg uses a Gaussian sigma_s = D/4; the real aperture is a hard-edged disc, whose mode spectrum decays far more slowly.",
+  "CORRECTION": "measured: the aperture-model difference is second order; the xi convention accounts for essentially all of the gap."
+ },
+ "interpretation": "this is NOT a claim that the pre-registered rule is wrong to exist - it is the measurement of what it captures, which its own infeasibility clause needs in order to be applied.",
+ "rows": [
+  {
+   "dtheta_urad": 30,
+   "prereg_M2D": 4,
+   "xi_prereg_nm": 4467.9,
+   "xi_vanCittertZernike_rms_nm": 1674.5,
+   "xi_ratio": 2.668,
+   "captured_at_prereg_M2D": 0.8271,
+   "target_F": 0.95,
+   "shortfall": 0.1229,
+   "numerical_M_for_0.90": 6,
+   "numerical_M_for_0.95": 8,
+   "gsm_M2D_with_vCZ_xi": 9
+  },
+  {
+   "dtheta_urad": 45,
+   "prereg_M2D": 4,
+   "xi_prereg_nm": 2978.6,
+   "xi_vanCittertZernike_rms_nm": 1116.3,
+   "xi_ratio": 2.668,
+   "captured_at_prereg_M2D": 0.6165,
+   "target_F": 0.95,
+   "shortfall": 0.3335,
+   "numerical_M_for_0.90": 11,
+   "numerical_M_for_0.95": 14,
+   "gsm_M2D_with_vCZ_xi": 16
+  },
+  {
+   "dtheta_urad": 60,
+   "prereg_M2D": 4,
+   "xi_prereg_nm": 2233.9,
+   "xi_vanCittertZernike_rms_nm": 837.2,
+   "xi_ratio": 2.668,
+   "captured_at_prereg_M2D": 0.4476,
+   "target_F": 0.95,
+   "shortfall": 0.5024,
+   "numerical_M_for_0.90": 17,
+   "numerical_M_for_0.95": 23,
+   "gsm_M2D_with_vCZ_xi": 25
+  },
+  {
+   "dtheta_urad": 75,
+   "prereg_M2D": 9,
+   "xi_prereg_nm": 1787.2,
+   "xi_vanCittertZernike_rms_nm": 669.8,
+   "xi_ratio": 2.668,
+   "captured_at_prereg_M2D": 0.5807,
+   "target_F": 0.95,
+   "shortfall": 0.3693,
+   "numerical_M_for_0.90": 26,
+   "numerical_M_for_0.95": 34,
+   "gsm_M2D_with_vCZ_xi": 36
+  },
+  {
+   "dtheta_urad": 90,
+   "prereg_M2D": 9,
+   "xi_prereg_nm": 1489.3,
+   "xi_vanCittertZernike_rms_nm": 558.2,
+   "xi_ratio": 2.668,
+   "captured_at_prereg_M2D": 0.4667,
+   "target_F": 0.95,
+   "shortfall": 0.4833,
+   "numerical_M_for_0.90": 35,
+   "numerical_M_for_0.95": 46,
+   "gsm_M2D_with_vCZ_xi": 49
+  },
+  {
+   "dtheta_urad": 120,
+   "prereg_M2D": 16,
+   "xi_prereg_nm": 1117.0,
+   "xi_vanCittertZernike_rms_nm": 418.6,
+   "xi_ratio": 2.668,
+   "captured_at_prereg_M2D": 0.4775,
+   "target_F": 0.95,
+   "shortfall": 0.4725,
+   "numerical_M_for_0.90": 60,
+   "numerical_M_for_0.95": 78,
+   "gsm_M2D_with_vCZ_xi": 81
+  },
+  {
+   "dtheta_urad": 181.8181,
+   "prereg_M2D": 36,
+   "xi_prereg_nm": 737.2,
+   "xi_vanCittertZernike_rms_nm": 276.3,
+   "xi_ratio": 2.668,
+   "captured_at_prereg_M2D": 0.4822,
+   "target_F": 0.95,
+   "shortfall": 0.4678,
+   "numerical_M_for_0.90": 130,
+   "numerical_M_for_0.95": 171,
+   "gsm_M2D_with_vCZ_xi": 196
+  }
+ ],
+ "finding": {
+  "headline": "the pre-registered M_2D captures 0.45-0.83 of the mode weight, not the intended F = 0.95. The shortfall is worst in the middle of the ladder and does not shrink with Delta-theta.",
+  "cause_is_isolated": "it is NOT two compounding effects as first supposed. Running the SAME analytic GSM formula with the van Cittert-Zernike xi reproduces the numerical answer to within ~15% at every rung (9/16/25/36/49/81/196 vs the numerical 8/14/23/34/46/78/171). The Gaussian-vs-hard-disc aperture difference is second order. The whole gap is the xi convention.",
+  "the_one_line_fix": "use xi = lambda/(2 pi sigma_theta) (van Cittert-Zernike Gaussian rms of |mu|) instead of xi = lambda/Delta-theta. The latter is 2.668x larger, which overstates the coherence and so understates the mode count. The forward code computes all three variants at core :800-803; `gaussian_rms` is the one that matches the kernel actually applied.",
+  "why_it_matters": "the convention's own infeasibility clause forbids quoting resolution from a mode-starved reconstruction. Run at the pre-registered counts, every rung from d045 up would be mode-starved by that clause's own standard while appearing to satisfy it.",
+  "consequence_for_feasibility": "with the corrected xi the ladder is expensive: 8 modes at d030 but 171 at d182 for F = 0.95 (130 for 0.90). recon-engineer's rule (cumulative >= 0.90, cap 16) has its cap bind from about d045 upward, so most of the ladder needs either a raised cap or an explicit modes_infeasible call. That is a real physical constraint, not an artefact of either convention.",
+  "status": "this measures what the pre-registered rule captures; it does not overrule it. sigma_s, F and the choice of xi were declared as conventions and sealed, and changing them is the evaluator's call, not mine."
+ }
+}
