@@ -20,15 +20,15 @@ The revised manuscript adds new noise realizations and one-off reconstruction ex
 | `.../c04_oe_revision_20261111/05_sidecars/truth_positions/` | True scan positions used by the reconstructions that start from them (arms T1 and T2). |
 | `.../c04_oe_revision_20261111/jobs/postcheck.py` | Technical acceptance of a finished job: iterations completed, finite arrays, requested setting applied. |
 | `simulation_reconstruction/campaigns/c02_batey930_20260907/00_geometry/mode_count_crosscheck.json` | Mode counts of the partially coherent illumination read by the coherence table. |
-| `evaluation_analysis/revision_oe/scripts/` | Analysis code of the revision (below). |
-| `evaluation_analysis/local_frc_study/.../metadata/run_inventory.json`, `_workspace/.../revision_2/reports/recommended_controls.json` | Run records of the first analysis that bind the evaluation to the September runs. |
+| `evaluation_analysis/review_analysis/scripts/` | Analysis code of the revision (below). |
+| `evaluation_analysis/local_frc_study/metadata/run_inventory.json`, `_workspace/.../controls_and_averages/reports/recommended_controls.json` | Run records of the first analysis that bind the evaluation to the September runs. |
 | `evaluation_analysis/_workspace/.../tables/*.csv` and `revision_*/tables/*.csv` (13 tables) | Result tables of the first analysis, read by the revision scripts for cross-checks against the submitted values. |
 
 Run stages of the campaign: P1a-P1c, new half-data reconstructions and realizations of the existing conditions; P3, the two photon-count levels at 150 and 181.818 µrad; P4, the angular-spread series; P5, new realizations of the reference star condition; P2a-P2d, the one-off experiments (true positions with and without position refinement, nominal positions without refinement, 2000 iterations, angular-spread kernel off); R0, server reruns of three first-analysis datasets.
 
 ### Analysis code of the revision
 
-`evaluation_analysis/revision_oe/scripts/` uses the same environment variables as the rest of the repository and writes its outputs below `PTYCHO_REVISION_OUT` (default `evaluation_analysis/revision_oe/results/`). `evalchain/` collects the evaluation functions of the first analysis (verbatim copies of functions of the released scripts in `evaluation_analysis/`) for import by the other scripts.
+`evaluation_analysis/review_analysis/scripts/` uses the same environment variables as the rest of the repository and writes its outputs below `PTYCHO_REVISION_OUT` (default `evaluation_analysis/review_analysis/results/`). `evalchain/` collects the evaluation functions of the first analysis (verbatim copies of functions of the released scripts in `evaluation_analysis/`) for import by the other scripts.
 
 - `confirm/rederive_confirm.py --out <folder>` computes the statistics of the new realizations that decide the statements of Sections 3.1-3.3: membership and fixed order of the realizations of each condition (`rederive_members.py`), half-data FRC crossings with their rank classes, fixed-ring FRC values, circular phase errors, C_GT and C_res', order-statistic medians and bootstrap intervals, the stratified rank permutation test of the photon-count effect, Spearman's rho over the 13 angular widths, and the fine-band analysis of the 417 nm ring with registration. `confirm/rederive_p2.py --out <folder>` computes the one-off experiments. Both read the reconstructions below `PTYCHOLAB_SIM_ROOT` and the run list above.
 - Analyses on the data of the first analysis: sub-pixel registration (`run_registration.py <condition>`, `run_registration_bands.py`, `write_registration_tables.py`, `run_ring_fidelity.py`; Sec. 2.5, Supplement 1, S7), FRC sensitivity to smoothing and to the choice of realizations (`run_frc_sensitivity.py`), coherence length, mode number and pinhole tables (`coherence_table.py`; Sec. 2.2), quantities of the ground truth alone (`gt_only_quantities.py`), half-data FRC of the phantoms by region (`phantom_frc_regions.py`, `phantom_object_summary.py`; Sec. 3.4), the angular-series rank correlation (`angular_rank_correlation.py`), convergence over the saved checkpoints and the drift diagnosis (`convergence_checkpoints.py`, `drift_diagnosis.py`; Supplement 1, S8) and the phase-wrap flags (`count_wrap_flags.py`).
@@ -58,19 +58,22 @@ simulation_reconstruction/                         simulation project root (PTYC
     20_forward/<run>/used_config.yaml               configuration written by the forward model into each run folder (60)
     30_recon/<run>/<full|even|odd>/used_reconstruction_config.yaml
                                                     configuration written by the reconstruction into each output folder (120)
-evaluation_analysis/                               analysis root (PTYCHO_PAPER_ROOT)
-  local_frc_study/20260923-064349/scripts/          frc_core, gt_support, study_io (libraries); inventory_runs (dataset binding)
-  _workspace/analysis_final_reference_20260929/
+evaluation_analysis/                                analysis root (PTYCHO_PAPER_ROOT)
+  local_frc_study/scripts/                          frc_core, gt_support, study_io (libraries); inventory_runs (dataset binding)
+  _workspace/paper_evaluation/
     scripts/                                        evaluate_final (library and base evaluation), evaluate_fullonly_and_checks
     audit/evaluate_archive.py                       HDF5 reader objload() used by evaluate_controls.py
-    revision/scripts/                               evaluate_revision
-    revision_2/scripts/, revision_2/reports/        evaluate_averages, evaluate_controls, finalize_average_provenance, prepare_control_manifest
-    revision_3/scripts/                             evaluate_c210, check_c210_coordinates
-    revision_4/scripts/                             evaluate_roi_sampling, select_supported_width
-    revision_5/scripts/                             evaluate_revision5, evaluate_native_gt
-    revision_2/tables/, revision_3/tables/, revision_6/tables/   dataset manifests (CSV)
-    postprocess_assessment_20261001/scripts/        postprocess_core, evaluate_assessment, summarize_assessment, spectral_validation, filter_response
-  _workspace/discussion_resolution_gap_20260930/    verify_s2_spectral_fidelity
+    region_metrics/scripts/                         evaluate_regions
+    controls_and_averages/scripts/, reports/        evaluate_averages, evaluate_controls, finalize_average_provenance,
+                                                    prepare_control_manifest
+    c210_extended_scan/scripts/                     evaluate_c210, check_c210_coordinates
+    roi_sampling/scripts/                           evaluate_roi_sampling, select_supported_width
+    native_grid_metrics/scripts/                    aggregate_curves, evaluate_native_gt
+    controls_and_averages/tables/,                  dataset manifests (CSV)
+    c210_extended_scan/tables/, dataset_manifests/tables/
+    postprocess_assessment/scripts/                 postprocess_core, evaluate_assessment, summarize_assessment, spectral_validation,
+                                                    filter_response
+  _workspace/spectral_fidelity_check/               verify_s2_spectral_fidelity
 ```
 
 ## Environment variables
@@ -136,10 +139,10 @@ The model inputs and settings of Tables 1, 2 and S2 of the paper that are set in
 
 The dataset manifests bind every evaluated dataset to its run folders, truth files and configuration files.
 
-- `evaluation_analysis/_workspace/analysis_final_reference_20260929/revision_6/tables/dataset_manifest.csv`: the 30 runs of the star and phantom conditions (A and B arms).
-- `.../revision_6/tables/selected_control_manifest.csv`: the 30 runs of the angular-spread series and the photon-count comparison. It is a copy of the table that `prepare_control_manifest.py` writes into `revision_2/tables/` as the record of the control selection, and no script reads it: `evaluate_controls.py` reads the same selection from `revision_2/reports/recommended_controls.json`, which `prepare_control_manifest.py` writes together with the table and which is not included (see What is not included).
-- `.../revision_6/tables/c210_dataset_manifest.csv`: the central-region binding of the extended-scan star.
-- `.../revision_2/tables/dataset_manifest.csv`, `.../revision_3/tables/dataset_manifest.csv` and `.../revision_3/tables/c210_dataset_manifest.csv` hold the same content at the locations from which `evaluate_c210.py`, `evaluate_revision5.py`, `evaluate_native_gt.py` and `check_c210_coordinates.py` read them. When the evaluation chain is run from the beginning, `finalize_average_provenance.py` rewrites the first file, the copy step before `evaluate_c210.py` (see Part 2) replaces the second, and `evaluate_c210.py` rewrites the third.
+- `evaluation_analysis/_workspace/paper_evaluation/dataset_manifests/tables/dataset_manifest.csv`: the 30 runs of the star and phantom conditions (A and B arms).
+- `.../dataset_manifests/tables/selected_control_manifest.csv`: the 30 runs of the angular-spread series and the photon-count comparison. It is a copy of the table that `prepare_control_manifest.py` writes into `controls_and_averages/tables/` as the record of the control selection, and no script reads it: `evaluate_controls.py` reads the same selection from `controls_and_averages/reports/recommended_controls.json`, which `prepare_control_manifest.py` writes together with the table; the recorded file is included, but it cannot be regenerated (see What is not included).
+- `.../dataset_manifests/tables/c210_dataset_manifest.csv`: the central-region binding of the extended-scan star.
+- `.../controls_and_averages/tables/dataset_manifest.csv`, `.../c210_extended_scan/tables/dataset_manifest.csv` and `.../c210_extended_scan/tables/c210_dataset_manifest.csv` hold the same content at the locations from which `evaluate_c210.py`, `aggregate_curves.py`, `evaluate_native_gt.py` and `check_c210_coordinates.py` read them. When the evaluation chain is run from the beginning, `finalize_average_provenance.py` rewrites the first file, the copy step before `evaluate_c210.py` (see Part 2) replaces the second, and `evaluate_c210.py` rewrites the third.
 
 The hash columns of the manifests (for example `forward_config_sha256` and `reconstruction_config_sha256`) record the configuration files as they were used for the runs, before the path values were written as `${...}` placeholders and before the decision identifiers in the notes of the forward configurations were shortened. The recorded forward-configuration hashes of the 50 runs outside the 30-90 µrad series therefore cannot be recomputed from the released files, even with the original paths in place of the placeholders.
 
@@ -204,42 +207,42 @@ The evaluation reads the reconstructions and truth maps of the runs from `PTYCHO
 
 ```bash
 cd evaluation_analysis
-python local_frc_study/20260923-064349/scripts/inventory_runs.py          # dataset binding: metadata/run_inventory.json
+python local_frc_study/scripts/inventory_runs.py          # dataset binding: metadata/run_inventory.json
 
-cd _workspace/analysis_final_reference_20260929
+cd _workspace/paper_evaluation
 python scripts/evaluate_final.py                                            # base evaluation of the primary runs
 python scripts/evaluate_fullonly_and_checks.py                              # additional (B-arm) ensembles
 python audit/evaluate_archive.py                                            # tables/archive_postanalysis.csv (regression reference)
-python revision/scripts/evaluate_revision.py
-python revision_2/reports/prepare_control_manifest.py
-python revision_2/scripts/evaluate_controls.py
-python revision_2/scripts/evaluate_averages.py --s3-selected 2,4,5
-python revision_2/scripts/finalize_average_provenance.py
-# copy revision_2/tables, revision_2/arrays, revision_2/arrays_control and
-# revision_2/arrays_source_flux into revision_3/ (no script)
-python revision_3/scripts/evaluate_c210.py
-python revision_3/scripts/check_c210_coordinates.py
-python revision_4/scripts/evaluate_roi_sampling.py
-python revision_4/scripts/select_supported_width.py
-python revision_4/scripts/evaluate_roi_sampling.py --selected-support-extension
-python ../discussion_resolution_gap_20260930/verify_s2_spectral_fidelity.py
-python revision_5/scripts/evaluate_revision5.py
-python revision_5/scripts/evaluate_native_gt.py
-mkdir -p postprocess_assessment_20261001/{figures_supp,tables,reports,arrays}   # output folders of the post-processing scripts
-python postprocess_assessment_20261001/scripts/filter_response.py
-python postprocess_assessment_20261001/scripts/spectral_validation.py
-python postprocess_assessment_20261001/scripts/evaluate_assessment.py
-python postprocess_assessment_20261001/scripts/summarize_assessment.py
+python region_metrics/scripts/evaluate_regions.py
+python controls_and_averages/reports/prepare_control_manifest.py
+python controls_and_averages/scripts/evaluate_controls.py
+python controls_and_averages/scripts/evaluate_averages.py --s3-selected 2,4,5
+python controls_and_averages/scripts/finalize_average_provenance.py
+# copy controls_and_averages/tables, controls_and_averages/arrays, controls_and_averages/arrays_control and
+# controls_and_averages/arrays_source_flux into c210_extended_scan/ (no script)
+python c210_extended_scan/scripts/evaluate_c210.py
+python c210_extended_scan/scripts/check_c210_coordinates.py
+python roi_sampling/scripts/evaluate_roi_sampling.py
+python roi_sampling/scripts/select_supported_width.py
+python roi_sampling/scripts/evaluate_roi_sampling.py --selected-support-extension
+python ../spectral_fidelity_check/verify_s2_spectral_fidelity.py
+python native_grid_metrics/scripts/aggregate_curves.py
+python native_grid_metrics/scripts/evaluate_native_gt.py
+mkdir -p postprocess_assessment/{figures_supp,tables,reports,arrays}   # output folders of the post-processing scripts
+python postprocess_assessment/scripts/filter_response.py
+python postprocess_assessment/scripts/spectral_validation.py
+python postprocess_assessment/scripts/evaluate_assessment.py
+python postprocess_assessment/scripts/summarize_assessment.py
 ```
 
-The stages that use the evaluation library import `evaluate_final.py`, directly or through `postprocess_core.py`, and `evaluate_final.py` adds `local_frc_study/20260923-064349/scripts/` under `PTYCHO_PAPER_ROOT` to the module search path, so no `PYTHONPATH` setting is needed. Four steps of the original chain are not scripts in this repository:
+The stages that use the evaluation library import `evaluate_final.py`, directly or through `postprocess_core.py`, and `evaluate_final.py` adds `local_frc_study/scripts/` under `PTYCHO_PAPER_ROOT` to the module search path, so no `PYTHONPATH` setting is needed. Four steps of the original chain are not scripts in this repository:
 
-1. Stage folders were seeded by copying the outputs of earlier stages. Before `evaluate_c210.py` ran, `revision_3/` received copies of `revision_2/tables/`, `revision_2/arrays/`, `revision_2/arrays_control/` and `revision_2/arrays_source_flux/`; `evaluate_revision5.py` reads four of these copies (`individual_frc_curves.csv`, `dataset_manifest.csv`, `control_frc_curves.csv`, `control_summary.json`) and `evaluate_native_gt.py` reads `dataset_manifest.csv`. In the same way, `revision_5/` received copies of the `revision_3` tables and arrays, and the published tables were taken from `revision_6/tables/`, a copy of `revision_5/tables/` apart from figure-annotation tables. The copies change no values.
-2. A later step (`update_frc_bands.py`, not included) rewrote the A-arm mean-image arrays and `mean_metrics.csv` in `revision_3/` in place. It changed only FRC band fields: in the arrays it replaced the keys `band_min`, `band_max` and `band_valid` by `band_sd_*`, `seed_frc_ma3_*` and an outside-band flag, and in `mean_metrics.csv` it rewrote the column `mean_FRC_outside_individual_band_bins`. The fields used by the paper are unchanged, but arrays and tables regenerated with this repository carry the earlier band fields.
+1. Stage folders were seeded by copying the outputs of earlier stages. Before `evaluate_c210.py` ran, `c210_extended_scan/` received copies of `controls_and_averages/tables/`, `controls_and_averages/arrays/`, `controls_and_averages/arrays_control/` and `controls_and_averages/arrays_source_flux/`; `aggregate_curves.py` reads four of these copies (`individual_frc_curves.csv`, `dataset_manifest.csv`, `control_frc_curves.csv`, `control_summary.json`) and `evaluate_native_gt.py` reads `dataset_manifest.csv`. In the same way, `native_grid_metrics/` received copies of the `c210_extended_scan` tables and arrays, and the published tables were taken from `dataset_manifests/tables/`, a copy of `native_grid_metrics/tables/` apart from figure-annotation tables. The copies change no values.
+2. A later step (`update_frc_bands.py`, not included) rewrote the A-arm mean-image arrays and `mean_metrics.csv` in `c210_extended_scan/` in place. It changed only FRC band fields: in the arrays it replaced the keys `band_min`, `band_max` and `band_valid` by `band_sd_*`, `seed_frc_ma3_*` and an outside-band flag, and in `mean_metrics.csv` it rewrote the column `mean_FRC_outside_individual_band_bins`. The fields used by the paper are unchanged, but arrays and tables regenerated with this repository carry the earlier band fields.
 3. Table S4 (`m_pattern_ranges_figure.csv`) and the geometry arrays of Fig. S11 (`arrays_geometry/M*_w103_geometry.npz`) were extracted from outputs of `evaluate_roi_sampling.py` by a step that was not preserved; their values equal those of its `roi_geometry.csv` and arrays.
 4. The main() of `evaluate_archive.py` reads audit inventories that were made by tools not included here; its output `archive_postanalysis.csv` serves only as a regression reference in `evaluate_controls.py`. A later step (`finalize_numerical_sources.py`, not included) appended extremum coordinates to `roi_geometry_revision5.csv`; the region centres that the post-processing reads from it were not changed.
 
-Several stages also need inputs that are not part of this repository (see What is not included): `inventory_runs.py` reads the historical run index; `evaluate_final.py`, `evaluate_fullonly_and_checks.py`, `evaluate_revision.py` and `evaluate_c210.py` read regression baselines or cached arrays of earlier studies; `evaluate_c210.py` and `evaluate_roi_sampling.py` read the frozen region protocols when they start; `evaluate_controls.py` needs `archive_postanalysis.csv` and `recommended_controls.json`, which the main() of `evaluate_archive.py` and `prepare_control_manifest.py` make from the audit inventories and from the run-metadata inventory, respectively; and `spectral_validation.py` and `evaluate_assessment.py` read the post-processing input inventory.
+Several stages also need inputs that are not part of this repository (see What is not included): `inventory_runs.py` reads the historical run index; `evaluate_final.py`, `evaluate_fullonly_and_checks.py`, `evaluate_regions.py` and `evaluate_c210.py` read regression baselines or cached arrays of earlier studies; `evaluate_c210.py` and `evaluate_roi_sampling.py` read the frozen region protocols when they start; `evaluate_controls.py` needs `archive_postanalysis.csv` and `recommended_controls.json`, which the main() of `evaluate_archive.py` and `prepare_control_manifest.py` make from the audit inventories and from the run-metadata inventory, respectively; and `spectral_validation.py` and `evaluate_assessment.py` read the post-processing input inventory.
 
 The dataset binding also covers runs outside the paper. `inventory_runs.py` binds the 40 runs that the original campaign predefined as its core set (scope `primary_c03`): 16 of them are runs of the paper, and 24 are not (run families `cc_S1_center_d120_mid`, `cc_S4_center_d182_lo`, `cc_S5_center_d182_mid`, `cc_O1_bb_d120_mid`, `cc_O1_bb_d182_lo`, `cc_O2_ms_d120_mid`, `cc_O2_ms_d182_lo` and `cal_center_nohalo/d120`, whose configurations are not included; `cc_make_manifest.py` writes those of the `cc_` families). `inventory_runs.py` compares the forward configurations of seed 1 of these `cc_` run families and stops if one of them is missing, `evaluate_final.py` evaluates the core runs that are present, and the matched-seed contrasts at the end of `evaluate_fullonly_and_checks.py` need seeds 1-3 of `cc_S1_center_d120_mid`, `cc_S4_center_d182_lo` and `cc_S5_center_d182_mid`.
 
@@ -247,26 +250,26 @@ The dataset binding also covers runs outside the paper. `inventory_runs.py` bind
 
 | Paper item | Script(s) |
 |---|---|
-| Table 3, 116 nm rows and individual ranges; RMSE/MAE columns of Table S1; Table S3; mean images of Figs. 3(a-f), S3 and S11 | `revision_2/scripts/evaluate_averages.py` (inputs from `evaluate_revision.py`, `evaluate_final.py`) |
-| Table 3, native rows; Fig. 6 | `revision_5/scripts/evaluate_native_gt.py` |
-| Table 4; Figs. 4, 5, S5 and S6, including the FRC curves of Figs. 4, 5 and S5 | `revision_2/scripts/evaluate_controls.py` (selection by `prepare_control_manifest.py`) |
-| FRC columns of Table S1; FRC curves of Figs. S1, S2, S9 and S12(g,h) | `revision_5/scripts/evaluate_revision5.py` (per-realization curves from `evaluate_averages.py` and, for the regions, `evaluate_roi_sampling.py`) |
-| Fig. 3(g-i); Fig. S10; ring correlations of Section 3.1 | `_workspace/discussion_resolution_gap_20260930/verify_s2_spectral_fidelity.py` (crossing values, and the individual FRC curves of Fig. S10, from `evaluate_revision5.py`) |
+| Table 3, 116 nm rows and individual ranges; RMSE/MAE columns of Table S1; Table S3; mean images of Figs. 3(a-f), S3 and S11 | `controls_and_averages/scripts/evaluate_averages.py` (inputs from `evaluate_regions.py`, `evaluate_final.py`) |
+| Table 3, native rows; Fig. 6 | `native_grid_metrics/scripts/evaluate_native_gt.py` |
+| Table 4; Figs. 4, 5, S5 and S6, including the FRC curves of Figs. 4, 5 and S5 | `controls_and_averages/scripts/evaluate_controls.py` (selection by `prepare_control_manifest.py`) |
+| FRC columns of Table S1; FRC curves of Figs. S1, S2, S9 and S12(g,h) | `native_grid_metrics/scripts/aggregate_curves.py` (per-realization curves from `evaluate_averages.py` and, for the regions, `evaluate_roi_sampling.py`) |
+| Fig. 3(g-i); Fig. S10; ring correlations of Section 3.1 | `_workspace/spectral_fidelity_check/verify_s2_spectral_fidelity.py` (crossing values, and the individual FRC curves of Fig. S10, from `aggregate_curves.py`) |
 | Additional ensembles (Fig. S4) | `scripts/evaluate_fullonly_and_checks.py`, then the same chain as above |
-| Table S4; geometry of Fig. S11 | `revision_4/scripts/evaluate_roi_sampling.py` (extracted by a step that was not preserved; see above) |
-| Enlarged 131 × 131 peripheral fields (Fig. S9, Section S5) | `revision_4/scripts/select_supported_width.py`, then `evaluate_roi_sampling.py --selected-support-extension` |
-| Table S5 | `revision_4/scripts/evaluate_roi_sampling.py` (central-region FRC curves), `revision_3/scripts/evaluate_c210.py` (annular metrics), `revision_5/scripts/evaluate_revision5.py` (aggregation) |
-| Figs. S8 and S12 (images and annular metrics) | `revision_3/scripts/evaluate_c210.py`; angular profiles of Fig. S8 from `check_c210_coordinates.py` |
-| Section S6; Table S6; Figs. S13, S14 | `postprocess_assessment_20261001/scripts/` (`postprocess_core.py`, `evaluate_assessment.py`, `summarize_assessment.py`, `spectral_validation.py`, `filter_response.py`) |
+| Table S4; geometry of Fig. S11 | `roi_sampling/scripts/evaluate_roi_sampling.py` (extracted by a step that was not preserved; see above) |
+| Enlarged 131 × 131 peripheral fields (Fig. S9, Section S5) | `roi_sampling/scripts/select_supported_width.py`, then `evaluate_roi_sampling.py --selected-support-extension` |
+| Table S5 | `roi_sampling/scripts/evaluate_roi_sampling.py` (central-region FRC curves), `c210_extended_scan/scripts/evaluate_c210.py` (annular metrics), `native_grid_metrics/scripts/aggregate_curves.py` (aggregation) |
+| Figs. S8 and S12 (images and annular metrics) | `c210_extended_scan/scripts/evaluate_c210.py`; angular profiles of Fig. S8 from `check_c210_coordinates.py` |
+| Section S6; Table S6; Figs. S13, S14 | `postprocess_assessment/scripts/` (`postprocess_core.py`, `evaluate_assessment.py`, `summarize_assessment.py`, `spectral_validation.py`, `filter_response.py`) |
 
-All FRC values and crossings are computed with `local_frc_study/20260923-064349/scripts/frc_core.py`.
+All FRC values and crossings are computed with `local_frc_study/scripts/frc_core.py`.
 
 ## What is not included
 
 - **Data.** Raw and reconstructed data are not part of this repository: the forward outputs (detector frames of the full and half datasets, open-beam image, `simulation_summary.json`, count statistics, positions, removed positions, stability timeline), the truth maps (`truth_object_maps.h5`), the reconstructions (`reconstruction.h5` of the full data and both halves), the initial probe file `probe_geom_model.h5` (regenerated by `probe_model_from_geometry.py`), the phantom images `N1_cells.npy` and `N2_curves.npy`, and the arrays and tables written by the evaluation stages. They can be obtained from the authors upon reasonable request.
 - **Figure-generation code and manuscript tooling.**
 - **Code of the auxiliary source-flux comparisons (Fig. S7).** Their forward configurations and launcher, their reconstruction configurations and the forward-engine version used for them are not included. The evaluation scripts still contain the branches that evaluated these runs (`evaluate_controls.py`, `prepare_control_manifest.py`, and the `_flux` case names in `evaluate_assessment.py`).
-- **Run records and further inputs.** The runner's job records, the experiment manifests and configuration indexes that the forward generators read and update (they create new ones when none exist), the frozen region protocols `C210_PROTOCOL.json` and `ROI_PROTOCOL.json`, the regression baselines and cached arrays of earlier studies read by `evaluate_final.py`, `evaluate_fullonly_and_checks.py` (`local_frc_study/20260923-064349/metadata/analysis_runs.json` and the arrays it lists), `evaluate_revision.py` and `evaluate_c210.py`, the historical run index read by `inventory_runs.py` (`paper_audit/20260922-142745/evidence/HISTORICAL_RUN_INDEX.csv` under `PTYCHO_PAPER_ROOT`), the run-metadata inventory `revision_2/reports/star_config_evidence.json` read by `prepare_control_manifest.py`, the control selection `revision_2/reports/recommended_controls.json` that `prepare_control_manifest.py` writes from it, the audit inventories read by the main() of `evaluate_archive.py`, and the post-processing input inventory `postprocess_assessment_20261001/tables/reconstruction_input_inventory.csv` read by `evaluate_assessment.py` and `spectral_validation.py`. Without the run-metadata inventory and the audit inventories, the inputs `recommended_controls.json` and `archive_postanalysis.csv` of `evaluate_controls.py` cannot be made, and `evaluate_controls.py`, which produces Table 4 and Figs. 4, 5, S5 and S6, cannot be run.
+- **Run records and further inputs.** The runner's job records, the experiment manifests and configuration indexes that the forward generators read and update (they create new ones when none exist), the frozen region protocols `C210_PROTOCOL.json` and `ROI_PROTOCOL.json`, the regression baselines and cached arrays of earlier studies read by `evaluate_final.py`, `evaluate_fullonly_and_checks.py` (`local_frc_study/metadata/analysis_runs.json` and the arrays it lists), `evaluate_regions.py` and `evaluate_c210.py`, the historical run index read by `inventory_runs.py` (`paper_audit/evidence/HISTORICAL_RUN_INDEX.csv` under `PTYCHO_PAPER_ROOT`), the run-metadata inventory `controls_and_averages/reports/star_config_evidence.json` read by `prepare_control_manifest.py`, the audit inventories read by the main() of `evaluate_archive.py`, and the post-processing input inventory `postprocess_assessment/tables/reconstruction_input_inventory.csv` read by `evaluate_assessment.py` and `spectral_validation.py`. Without the run-metadata inventory the control selection `recommended_controls.json` cannot be regenerated (the recorded file is included), and without the audit inventories the input `archive_postanalysis.csv` of `evaluate_controls.py` cannot be made, so `evaluate_controls.py`, which produces Table 4 and Figs. 4, 5, S5 and S6, cannot be run.
 - **Auxiliary scripts outside the computational chain.** Batch scripts that issued the generator calls and ran intermediate checks, the hook that the runner called after each job to delete intermediate checkpoint files (the final reconstructions read by the evaluation were not touched), archive-audit tools, the two later steps named above, and the scripts that derived model inputs. The configurations, job specifications and results are fully determined by the generators, the runner and the engines in this repository.
 
 ## Differences from the versions used for the runs
