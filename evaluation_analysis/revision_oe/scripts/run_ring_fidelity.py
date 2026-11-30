@@ -18,7 +18,7 @@ import evalchain as ec
 
 warnings.filterwarnings('ignore', message='.*encountered in matmul')
 OUT = ec.ANALYSIS / 'registration'
-LABEL = 'exploratory (already-seen data)'
+LABEL = 'exploratory (first-analysis data)'
 CONDNO = dict(d182=3, d150=4, d150lo=5, d030=6, d045=7, d060=8, d075=9, d090=10, d105=11, d135=12, d165=13, d200=14, d220=15)
 QUANT = ('half_FRC_raw', 'C_GT', 'C_res', 'C_res_prime', 'term_GG', 'term_GE2', 'term_E1G', 'term_E1E2')
 # Values reported in Sec. 3.1 of the original submission (3-4 decimals), used as a consistency check

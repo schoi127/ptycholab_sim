@@ -158,8 +158,8 @@ def main():
         summ = json.loads((FWD / arm / 'simulation_summary.json').read_text())['partial_coherence']
         r = coherence_row(float(summ['angular_fwhm_urad']))
         check(f'xi_rms_nm[{arm}] vs simulation_summary.json', r['xi_rms_nm'], summ['transverse_coherence_length_at_sample_nm']['gaussian_rms'], 1e-3, 'nm', str(FWD / arm / 'simulation_summary.json'))
-    check('xi(120 urad) vs prereg 5.4 value 418.6 nm', coh[6]['xi_rms_nm'], 418.6, 0.05, 'nm', 'PREREGISTRATION.md 5.4')
-    check('xi/(lambda/dtheta) vs prereg 4.7 factor 0.3748', 1 / coh[6]['ratio_lambda_over_dtheta_to_xi'], 0.3748, 5e-5, '1', 'PREREGISTRATION.md 4.7')
+    check('xi(120 urad) vs expected 418.6 nm', coh[6]['xi_rms_nm'], 418.6, 0.05, 'nm', 'analysis plan')
+    check('xi/(lambda/dtheta) vs expected factor 0.3748', 1 / coh[6]['ratio_lambda_over_dtheta_to_xi'], 0.3748, 5e-5, '1', 'analysis plan')
 
     # 2. probes: stored truth probe and regenerated probes for three pinhole diameters
     fwd = load_core()
@@ -207,8 +207,8 @@ def main():
     for k, ref, tol in (('fwhm_x_pixel_span_um', EVID_PROBE['fwhm_um'], .005), ('D_eff_um', EVID_PROBE['D_eff_um'], .01),
                         ('d4sigma_x_um', EVID_PROBE['d4s_x_um'], .01), ('d4sigma_z_um', EVID_PROBE['d4s_z_um'], .01),
                         ('ee50_um', EVID_PROBE['ee50_um'], .02), ('ee865_um', EVID_PROBE['ee865_um'], .02), ('ee90_um', EVID_PROBE['ee90_um'], .02)):
-        check(f'stored probe {k} vs plan evidence (R1-C1)', s[k], ref, tol, 'um', '00_plan_investigation_evidence.json R1-C1')
-    check('core-definition D4sigma 4 sqrt(<x^2>+<z^2>) vs submitted SI S2.1 (9.81 um)', s['d4sigma_code_radial_um'], SUBMITTED_SI_D4SIGMA_UM, .005, 'um', 'supplement.md S2.1')
+        check(f'stored probe {k} vs earlier calculation', s[k], ref, tol, 'um', 'earlier probe-size calculation')
+    check('core-definition D4sigma 4 sqrt(<x^2>+<z^2>) vs submitted Supplement 1 (9.81 um)', s['d4sigma_code_radial_um'], SUBMITTED_SI_D4SIGMA_UM, .005, 'um', 'submitted Supplement 1, Sec. S2.1')
 
     # 3. effective mode number for 13 angular spreads x 4 probes
     mercer = {round(r['dtheta_urad'], 0): r for r in json.loads(C02_MODES.read_text())['rows']}
@@ -227,12 +227,12 @@ def main():
         c.update(D_eff_um=r['D_eff_um'], M_eff=r['M_eff'], D_eff_over_xi=r['D_eff_over_xi'], nominal_D_over_xi=r['nominal_D_over_xi'],
                  fwhm_x_over_xi=r['fwhm_x_over_xi'],
                  mercer_modes_90pct=m['numerical_M_for_0.90'] if m else None, mercer_modes_95pct=m['numerical_M_for_0.95'] if m else None,
-                 mercer_note='different definition: number of Mercer modes needed for 90 % / 95 % of the weight (c02 mode_count_crosscheck.json)')
-        check(f'M_eff[{c["condition"]}] vs plan evidence (R1-C1)', r['M_eff'], EVID_MEFF[c['condition']], 0.06, '1', '00_plan_investigation_evidence.json R1-C1')
+                 mercer_note='different definition: number of Mercer modes needed for 90 % / 95 % of the weight (Mercer mode-count cross-check)')
+        check(f'M_eff[{c["condition"]}] vs earlier calculation', r['M_eff'], EVID_MEFF[c['condition']], 0.06, '1', 'earlier mode-number calculation')
     for fw, m90, m95 in ((30, 6, 8), (120, 60, 78), (182, 130, 171)):
         m = mercer[fw]
-        check(f'Mercer 90 % modes at {fw} urad vs prereg 4.7', m['numerical_M_for_0.90'], m90, 0, 'count', 'PREREGISTRATION.md 4.7')
-        check(f'Mercer 95 % modes at {fw} urad vs prereg 4.7', m['numerical_M_for_0.95'], m95, 0, 'count', 'PREREGISTRATION.md 4.7')
+        check(f'Mercer 90 % modes at {fw} urad vs expected', m['numerical_M_for_0.90'], m90, 0, 'count', 'analysis plan')
+        check(f'Mercer 95 % modes at {fw} urad vs expected', m['numerical_M_for_0.95'], m95, 0, 'count', 'analysis plan')
     write_csv(T_COH, coh)
 
     # 4. pinhole-diameter table (regenerated probes; M_eff for all 13 spreads)
@@ -263,8 +263,8 @@ def main():
         frag.add(f'coherence.{t}.D_eff_over_xi', c['D_eff_over_xi'], '1', src)
         frag.add(f'coherence.{t}.nominal_D_over_xi', c['nominal_D_over_xi'], '1', src)
         if c['mercer_modes_90pct'] is not None:
-            frag.add(f'coherence.{t}.mercer_modes_90pct', c['mercer_modes_90pct'], 'count', [str(T_COH), str(C02_MODES)], note='different definition (Mercer modes for 90 % weight), copied from c02')
-            frag.add(f'coherence.{t}.mercer_modes_95pct', c['mercer_modes_95pct'], 'count', [str(T_COH), str(C02_MODES)], note='different definition (Mercer modes for 95 % weight), copied from c02')
+            frag.add(f'coherence.{t}.mercer_modes_90pct', c['mercer_modes_90pct'], 'count', [str(T_COH), str(C02_MODES)], note='different definition (Mercer modes for 90 % weight), copied from the mode-count cross-check')
+            frag.add(f'coherence.{t}.mercer_modes_95pct', c['mercer_modes_95pct'], 'count', [str(T_COH), str(C02_MODES)], note='different definition (Mercer modes for 95 % weight), copied from the mode-count cross-check')
     for k in ('D_eff_um', 'A_eff_um2', 'fwhm_x_um', 'fwhm_z_um', 'fwhm_x_pixel_span_um', 'width_above_half_x_um', 'd4sigma_x_um', 'd4sigma_z_um', 'd4sigma_code_radial_um',
               'ratio_code_to_axis_mean', 'ee50_um', 'ee865_um', 'ee90_um', 'fresnel_number', 'overlap_linear_Deff',
               'overlap_linear_nominal_D', 'overlap_disc_area_Deff', 'overlap_intensity_autocorr'):

@@ -29,7 +29,7 @@ from frc_sensitivity_stats import Crossing  # noqa: E402
 
 warnings.filterwarnings('ignore', category=RuntimeWarning)   # spurious floating-point flags from the BLAS matmul
 OUT = ec.ANALYSIS / 'frc-sensitivity'
-LABEL = 'exploratory (already-seen data)'
+LABEL = 'exploratory (first-analysis data)'
 SCRIPT = str(Path(__file__).resolve())
 ENGINE = 'A100-cupy'
 WINDOWS = (1, 3, 5, 7)
@@ -121,11 +121,11 @@ def build_groups(P):
         g.append(dict(group_id=gid, condition_no=no, title=title, kind=kind, members=[by[i] for i in ids]))
 
     s2 = [f'S2_seed{i}' for i in (1, 2, 3)]; s3 = [f'S3_seed{i}' for i in (1, 2, 3, 4, 5)]
-    add('C01_reference_pooled4', 1, 'reference star, 120 urad, 5.22e5 (cc_S2 seed1-3 + same-input pilot d120)', 'pooled (prereg 2.1, DC18)', s2 + ['ctrl_d120'])
+    add('C01_reference_pooled4', 1, 'reference star, 120 urad, 5.22e5 (cc_S2 seed1-3 + same-input pilot d120)', 'pooled', s2 + ['ctrl_d120'])
     add('C01a_reference_ccS2_3', 1, 'reference star: cc_S2 seed1-3 only (set of the submitted manuscript)', 'subset shown for continuity', s2)
-    add('C02_widelow_pooled6', 2, 'broader-spread lower-count star, 181.818 urad, 1.67e5 (cc_S3 seed1-5 + same-input pilot d182lo)', 'pooled (prereg 2.1, DC18)', s3 + ['ctrl_d182lo'])
+    add('C02_widelow_pooled6', 2, 'broader-spread lower-count star, 181.818 urad, 1.67e5 (cc_S3 seed1-5 + same-input pilot d182lo)', 'pooled', s3 + ['ctrl_d182lo'])
     add('C02a_widelow_ccS3_5', 2, 'broader-spread lower-count: cc_S3 seed1-5 only (all-five set of the submitted supplement)', 'subset shown for continuity', s3)
-    add('C02b_widelow_posthoc245', 2, 'broader-spread lower-count: post-hoc subset seed 2,4,5 (sensitivity example only, prereg 4.14)', 'post-hoc subset, sensitivity example only', [f'S3_seed{i}' for i in (2, 4, 5)])
+    add('C02b_widelow_posthoc245', 2, 'broader-spread lower-count: post-hoc subset seed 2,4,5 (sensitivity example only)', 'post-hoc subset, sensitivity example only', [f'S3_seed{i}' for i in (2, 4, 5)])
     for cid, no in sorted(CTRL_COND.items(), key=lambda kv: kv[1]):
         p = by['ctrl_' + cid]
         add(f'C{no:02d}_{cid}', no, f'star, {p["angular_fwhm_urad"]:.3f} urad, {p["expected_full_counts"]:.3g} (single pair)', 'single pair', ['ctrl_' + cid])
@@ -187,10 +187,10 @@ def frc_d_mean_image(members):
 
 
 # FRC-S: crossing as a function of the number of realizations
-A10_MIN_N = 6     # below this N the one-line FRC-S summary is "could not be assessed"
+STABILITY_MIN_N = 6     # below this N the one-line FRC-S summary is "could not be assessed"
 
 
-def a10_wording(N, k_sustained, full_numeric):
+def stability_wording(N, k_sustained, full_numeric):
     """Prespecified wording of the FRC-S summary of FRC-C (raw); returns (branch, phrase).
 
     k_sustained is the smallest k for which the criterion holds at k and at every larger k (k = N always qualifies
@@ -200,7 +200,7 @@ def a10_wording(N, k_sustained, full_numeric):
       N >= 6 and k <= N - 2         -> "stabilizes for [k] or more pairs"
       N >= 6 and k = N - 1 or N     -> "does not stabilize within the [N] pairs available"
     """
-    if N < A10_MIN_N:
+    if N < STABILITY_MIN_N:
         return 'not_assessable_N_lt_6', f'could not be assessed with {N} pairs'
     if not full_numeric:
         return 'undefined_full_value_is_status', 'undefined'
@@ -209,15 +209,15 @@ def a10_wording(N, k_sustained, full_numeric):
     return 'does_not_stabilize', f'does not stabilize within the {N} pairs available'
 
 
-def _a10_selfcheck():
-    assert a10_wording(4, 3, True) == ('not_assessable_N_lt_6', 'could not be assessed with 4 pairs')
-    assert a10_wording(5, 1, True)[0] == 'not_assessable_N_lt_6' and a10_wording(5, 5, False)[0] == 'not_assessable_N_lt_6'
-    assert a10_wording(6, 5, True) == ('does_not_stabilize', 'does not stabilize within the 6 pairs available')
-    assert a10_wording(6, 6, True)[0] == 'does_not_stabilize'
-    assert a10_wording(6, 4, True) == ('stabilizes', 'stabilizes for 4 or more pairs')
-    assert a10_wording(10, 8, True)[0] == 'stabilizes' and a10_wording(10, 9, True)[0] == 'does_not_stabilize'
-    assert a10_wording(30, 1, True) == ('stabilizes', 'stabilizes for 1 or more pairs')
-    assert a10_wording(8, 3, False) == ('undefined_full_value_is_status', 'undefined')
+def _stability_selfcheck():
+    assert stability_wording(4, 3, True) == ('not_assessable_N_lt_6', 'could not be assessed with 4 pairs')
+    assert stability_wording(5, 1, True)[0] == 'not_assessable_N_lt_6' and stability_wording(5, 5, False)[0] == 'not_assessable_N_lt_6'
+    assert stability_wording(6, 5, True) == ('does_not_stabilize', 'does not stabilize within the 6 pairs available')
+    assert stability_wording(6, 6, True)[0] == 'does_not_stabilize'
+    assert stability_wording(6, 4, True) == ('stabilizes', 'stabilizes for 4 or more pairs')
+    assert stability_wording(10, 8, True)[0] == 'stabilizes' and stability_wording(10, 9, True)[0] == 'does_not_stabilize'
+    assert stability_wording(30, 1, True) == ('stabilizes', 'stabilizes for 1 or more pairs')
+    assert stability_wording(8, 3, False) == ('undefined_full_value_is_status', 'undefined')
     return True
 
 
@@ -263,22 +263,22 @@ def frc_s(group):
         k_sus = next((k for k in range(1, N + 1) if all(fr[j] >= st.FRCS_FRACTION for j in range(k, N + 1))), None)
         text = 'not stabilised within N' if (k_sus is None or k_sus == N) else f'k >= {k_sus}'
         if stat == 'FRC-C(raw)':             # the only FRC-S summary quoted in the text
-            branch, phrase = a10_wording(N, k_sus, full_c.cls == 'numeric')
-            citable = 'A-10: use a10_wording (subject "the crossing of the mean curve"); do not quote stabilisation_conservative'
+            branch, phrase = stability_wording(N, k_sus, full_c.cls == 'numeric')
+            citable = 'yes: use stability_wording (subject "the crossing of the mean curve"); do not quote stabilisation_conservative'
         else:                                # the FRC-A median gets per-k fractions only, no single-k summary
-            branch, phrase = 'not_printed_A-11', 'no single-k summary (A-11); per-k fractions only, not preregistered'
-            citable = 'no (A-11): per-k fractions only, each reading marked "not preregistered"'
+            branch, phrase = 'not_printed', 'no single-k summary; per-k fractions only, outside the analysis plan'
+            citable = 'no: per-k fractions only, each reading marked "outside the analysis plan"'
         for r in summ:
             if r['group_id'] == group['group_id'] and r['statistic'] == stat:
                 r.update(smallest_k_literal=k_any, smallest_k_sustained=k_sus, stabilisation_conservative=text,
                          summary_citable=citable, full_N_class=(full_c.cls if stat == 'FRC-C(raw)' else ''),
-                         a10_branch=branch, a10_wording=phrase)
+                         stability_branch=branch, stability_wording=phrase)
     return rows, summ
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    assert st.selfcheck() and _a10_selfcheck()
+    assert st.selfcheck() and _stability_selfcheck()
     P = [analyse_pair(p) for p in load_pairs()]
     assert len(P) == 30 and len({p['pair_id'] for p in P}) == 30
     G = build_groups(P)
@@ -335,10 +335,10 @@ def main():
             cp = {m: float(rf[m]['C_res_prime']) for m in list(bf_idx) + [ec.RING_36, SUB_RING]}
             assert abs(float(rf[ec.RING_36]['half_FRC_raw']) - sgn[ec.RING_36]) < 1e-12       # same pair, same curve
         cpF = float(np.mean([cp[m] for m in bf_idx])) if cp else None
-        p['a56'] = dict(mean_frc=mean_frc, mean_thr=mean_thr, mean_ok=bool(mean_ok), n_above=n_above, maj_ok=bool(maj_ok), met=bool(mean_ok and maj_ok),
+        p['crit'] = dict(mean_frc=mean_frc, mean_thr=mean_thr, mean_ok=bool(mean_ok), n_above=n_above, maj_ok=bool(maj_ok), met=bool(mean_ok and maj_ok),
                         r36=bool(sgn[ec.RING_36] > thr_p[ec.RING_36]), r37=bool(sgn[SUB_RING] > thr_p[SUB_RING]), frc37=float(sgn[SUB_RING]), thr37=float(thr_p[SUB_RING]),
                         cp36=cp[ec.RING_36] if cp else None, cp37=cp[SUB_RING] if cp else None, cpF=cpF)
-        a = p['a56']
+        a = p['crit']
         brows.append(dict(pair_id=p['pair_id'], run_id=p['run_id'], condition_no=p['condition_no'], sample=p['sample'], engine=ENGINE, data_class=LABEL,
                           a_RING36_frc=fnum(float(sgn[ec.RING_36])), a_RING36_halfbit=fnum(float(thr_p[ec.RING_36])), a_RING36_met=a['r36'],
                           a_ring37_frc=fnum(a['frc37']), a_ring37_halfbit=fnum(a['thr37']), a_ring37_met=a['r37'],
@@ -348,9 +348,9 @@ def main():
                           b_RING36_C_res_prime=fnum(a['cp36']), b_RING36_positive=('' if cp is None else a['cp36'] > 0),
                           b_ring37_C_res_prime=fnum(a['cp37']), b_ring37_positive=('' if cp is None else a['cp37'] > 0),
                           b_BANDF_mean_C_res_prime=fnum(cpF), b_BANDF_positive=('' if cp is None else cpF > 0),
-                          ring37_applicability=('substitute ring of this GT (A-14)' if p['condition_no'] <= 15 else 'not a substitute ring for this object (no substitution needed); shown for completeness'),
-                          rule='A-56: BAND-F (a) = band mean FRC > mean half-bit threshold AND more than half of the 16 rings above their own threshold; (b) = sign of the band mean of C_res_prime',
-                          note='exploratory application of the rule to already-seen pairs; not the prereg 5.2 decision'))
+                          ring37_applicability=('substitute ring of this GT' if p['condition_no'] <= 15 else 'not a substitute ring for this object (no substitution needed); shown for completeness'),
+                          rule='BAND-F (a) = band mean FRC > mean half-bit threshold AND more than half of the 16 rings above their own threshold; (b) = sign of the band mean of C_res_prime',
+                          note='exploratory application of the rule to first-analysis pairs; not the prespecified decision on the new realizations'))
     write_csv('pair_bandF_decision.csv', brows)
 
     # How often the smoothing width or the crossing rule changes the single-pair crossing
@@ -418,7 +418,7 @@ def main():
             v = [p['fixed'][name] for p in M]; lo, hi = order_median(v); r = dict(**base, quantity=name.replace('_', '-'), n_pairs=len(v))
             r.update(median_lo=fnum(lo), median_hi=fnum(hi), min=fnum(min(v)), max=fnum(max(v)), mean=fnum(float(np.mean(v))),
                      n_positive=sum(x > 0 for x in v), individual_values=' | '.join(f'{p["pair_id"]}:{x:.4f}' for p, x in zip(M, v)),
-                     bootstrap_interval='not reported (prereg 4.2: pairs < 8)')
+                     bootstrap_interval='not reported (fewer than 8 pairs)')
             if name.startswith('RING'):
                 t = M[0]['fixed'][name + '_halfbit']; r.update(halfbit_threshold=fnum(t), n_above_halfbit=sum(x > t for x in v))
             ring_rows.append(r); summaries[g['group_id']][name] = r
@@ -493,38 +493,38 @@ def main():
             chk(f'{gid} FRC-D mean-half-image {k} crossing', src, num(r[f'frc_{k}_nm']), x.nm, 0.02)
             chk(f'{gid} FRC-D mean-half-image {k} status', src, r[f'frc_{k}_status'], x.status, 0, 'status')
     # Values quoted in the original manuscript and in the reviewer comments (rounded as printed)
-    ms = 'submitted manuscript.md'
+    ms = 'submitted manuscript'
     a3 = [by[f'S2_seed{i}']['cross']['ma3'].nm for i in (1, 2, 3)]
-    chk('reference 3-bin crossings, min ("noise realizations 335.0-524.5 nm")', ms + ' L9', 335.0, min(a3), 0.05)
-    chk('reference 3-bin crossings, max', ms + ' L9', 524.5, max(a3), 0.05)
-    chk('reference mean 3-bin curve crossing', ms + ' L9, L187', 419.2, summaries['C01a_reference_ccS2_3']['FRC-C:ma3'].nm, 0.05)
-    chk('reference mean raw curve crossing', ms + ' L294', 423.4, summaries['C01a_reference_ccS2_3']['FRC-C:raw'].nm, 0.05)
-    chk('120 urad series member, 3-bin crossing', ms + ' L244, L246', 273.1, by['ctrl_d120']['cross']['ma3'].nm, 0.05)
-    chk('181.818 urad series member, 3-bin crossing', ms + ' L244', 624.9, by['ctrl_d182']['cross']['ma3'].nm, 0.05)
+    chk('reference 3-bin crossings, min ("noise realizations 335.0-524.5 nm")', ms + ', abstract', 335.0, min(a3), 0.05)
+    chk('reference 3-bin crossings, max', ms + ', abstract', 524.5, max(a3), 0.05)
+    chk('reference mean 3-bin curve crossing', ms + ', abstract and Sec. 3.1', 419.2, summaries['C01a_reference_ccS2_3']['FRC-C:ma3'].nm, 0.05)
+    chk('reference mean raw curve crossing', ms + ', Sec. 4.3', 423.4, summaries['C01a_reference_ccS2_3']['FRC-C:raw'].nm, 0.05)
+    chk('120 urad series member, 3-bin crossing', ms + ', Sec. 3.2', 273.1, by['ctrl_d120']['cross']['ma3'].nm, 0.05)
+    chk('181.818 urad series member, 3-bin crossing', ms + ', Sec. 3.2', 624.9, by['ctrl_d182']['cross']['ma3'].nm, 0.05)
     s9 = sorted(by['ctrl_' + c]['cross']['ma3'].nm for c in ('d090', 'd105', 'd135', 'd150', 'd165', 'd200', 'd220'))
-    chk('seven of nine 3-bin crossings 90-220 urad, min', ms + ' L244', 409.4, s9[0], 0.05)
-    chk('seven of nine 3-bin crossings 90-220 urad, max', ms + ' L244', 426.7, s9[-1], 0.05)
-    chk('post-hoc subset mean 3-bin curve crossing', ms + ' L210; Reviewer 1 comment 4', 1340.2, summaries['C02b_widelow_posthoc245']['FRC-C:ma3'].nm, 0.05)
+    chk('seven of nine 3-bin crossings 90-220 urad, min', ms + ', Sec. 3.2', 409.4, s9[0], 0.05)
+    chk('seven of nine 3-bin crossings 90-220 urad, max', ms + ', Sec. 3.2', 426.7, s9[-1], 0.05)
+    chk('post-hoc subset mean 3-bin curve crossing', ms + ', Sec. 3.1; Reviewer 1 comment 4', 1340.2, summaries['C02b_widelow_posthoc245']['FRC-C:ma3'].nm, 0.05)
     rv = 'Reviewer 1 comment 4 (values of the submitted supplement)'
     chk('all-five mean 3-bin curve crossing', rv, 700.4, summaries['C02a_widelow_ccS3_5']['FRC-C:ma3'].nm, 0.05)
     chk('post-hoc subset mean raw curve crossing', rv, 668.2, summaries['C02b_widelow_posthoc245']['FRC-C:raw'].nm, 0.05)
     chk('all-five mean raw curve crossing', rv, 674.0, summaries['C02a_widelow_ccS3_5']['FRC-C:raw'].nm, 0.05)
-    pr = 'PREREGISTRATION.md section 1 (already-seen values)'
+    pr = 'analysis plan (values of the first analysis)'
     r5 = [by[f'S3_seed{i}']['cross']['raw'].nm for i in range(1, 6)]; m5 = [by[f'S3_seed{i}']['cross']['ma3'].nm for i in range(1, 6)]
     chk('broader-spread lower-count raw crossings, min', pr, 662, min(r5), 0.5); chk('broader-spread lower-count raw crossings, max', pr, 1358, max(r5), 0.5)
     chk('broader-spread lower-count 3-bin crossings, min', pr, 663, min(m5), 0.5); chk('broader-spread lower-count 3-bin crossings, max', pr, 1371, max(m5), 0.5)
     chk('120 urad series member, raw crossing', pr, 538.8, by['ctrl_d120']['cross']['raw'].nm, 0.05)
     for row in rt:
         if row['bin_index'] in (16, 36):
-            chk(f'ring {row["bin_index"]} centre period', 'PREREGISTRATION.md 4.2', {16: 923.2, 36: 417.3}[row['bin_index']], row['period_center_nm'], 0.05)
+            chk(f'ring {row["bin_index"]} centre period', 'analysis plan (fixed rings)', {16: 923.2, 36: 417.3}[row['bin_index']], row['period_center_nm'], 0.05)
     write_csv('sanity_checks.csv', checks)
     n_fail = sum(c['result'] != 'pass' for c in checks)
 
     # Named values
     frag = OUT / 'registry_fragment.json'
     reg = ec.registry.empty_registry()
-    reg['description'] = ('Fragment for results_registry.json: prereg 8.1 items 8-9 (frc-sensitivity). Written with '
-                          'evalchain.registry.register(); to be merged into the main registry by the lead (register_many).')
+    reg['description'] = ('Fragment for results_registry.json: FRC sensitivity to smoothing, threshold and crossing rule, and '
+                          'stability with the number of pairs. Written with evalchain.registry.register().')
     T = lambda n: str(OUT / n)
 
     def R(key, value, unit, n, est, src, note=None):
@@ -540,17 +540,17 @@ def main():
         nn = [x['crossing'].nm for x in p['variants'] if x['curve'] == 'raw' and x['crossing'].cls == 'numeric']
         R(f'pair.{p["pair_id"]}.FRC-E.raw.min_nm', min(nn) if nn else None, 'nm', 1, 'FRC-E', 'frc_e_variants.csv', note=f'{len(nn)} of 12 raw-curve variants give a numeric crossing')
         R(f'pair.{p["pair_id"]}.FRC-E.raw.max_nm', max(nn) if nn else None, 'nm', 1, 'FRC-E', 'frc_e_variants.csv')
-        a = p['a56']; a56n = ('amendment A-56 (L7), criterion 5.2 (a) on BAND-F (index 30-45); exploratory application to an already-seen pair, '
-                              'not the prereg 5.2 decision; comparisons strict and on unrounded values (A-08)')
-        R(f'pair.{p["pair_id"]}.BAND_F.a56_mean_halfbit', a['mean_thr'], '1', 1, 'BAND-F', 'pair_bandF_decision.csv', note=a56n + '; arithmetic mean of the half-bit thresholds of the 16 rings')
-        R(f'pair.{p["pair_id"]}.BAND_F.a56_mean_above_mean_halfbit', a['mean_ok'], 'bool', 1, 'BAND-F', 'pair_bandF_decision.csv', note=a56n + f'; band mean FRC {a["mean_frc"]:.6f} against {a["mean_thr"]:.6f}')
-        R(f'pair.{p["pair_id"]}.BAND_F.a56_n_rings_above_own_halfbit', a['n_above'], 'count', 1, 'BAND-F', 'pair_bandF_decision.csv', note=a56n + '; of 16 rings; the majority clause needs 9 or more')
-        R(f'pair.{p["pair_id"]}.BAND_F.a56_criterion_a_met', a['met'], 'bool', 1, 'BAND-F', 'pair_bandF_decision.csv', note=a56n + '; true only if the mean clause and the majority clause both hold')
+        a = p['crit']; crit_note = ('criterion (a) on BAND-F (index 30-45); exploratory application to a first-analysis pair, '
+                              'not the prespecified decision; comparisons strict and on unrounded values')
+        R(f'pair.{p["pair_id"]}.BAND_F.crit_mean_halfbit', a['mean_thr'], '1', 1, 'BAND-F', 'pair_bandF_decision.csv', note=crit_note + '; arithmetic mean of the half-bit thresholds of the 16 rings')
+        R(f'pair.{p["pair_id"]}.BAND_F.crit_mean_above_mean_halfbit', a['mean_ok'], 'bool', 1, 'BAND-F', 'pair_bandF_decision.csv', note=crit_note + f'; band mean FRC {a["mean_frc"]:.6f} against {a["mean_thr"]:.6f}')
+        R(f'pair.{p["pair_id"]}.BAND_F.crit_n_rings_above_own_halfbit', a['n_above'], 'count', 1, 'BAND-F', 'pair_bandF_decision.csv', note=crit_note + '; of 16 rings; the majority clause needs 9 or more')
+        R(f'pair.{p["pair_id"]}.BAND_F.crit_criterion_a_met', a['met'], 'bool', 1, 'BAND-F', 'pair_bandF_decision.csv', note=crit_note + '; true only if the mean clause and the majority clause both hold')
         R(f'pair.{p["pair_id"]}.ring37.frc_raw', a['frc37'], '1', 1, 'RING-36', 'pair_bandF_decision.csv',
-          note='raw half-data FRC at ring index 37 (centre 406.2 nm), the substitute ring of the reference-star GT (A-14); for objects without substitution shown for completeness')
+          note='raw half-data FRC at ring index 37 (centre 406.2 nm), the substitute ring of the reference-star GT; for objects without substitution shown for completeness')
         R(f'pair.{p["pair_id"]}.ring37.above_halfbit', a['r37'], 'bool', 1, 'RING-36', 'pair_bandF_decision.csv', note=f'half-bit threshold of ring 37 = {a["thr37"]:.6f}')
-    R('ring.ring37.halfbit', float(thr0['half-bit'][37]), '1', None, 'RING-36', 'pair_curves.csv', note='substitute ring of the reference-star GT (A-14)')
-    R('ring.BAND_F.mean_halfbit', float(np.mean(thr0['half-bit'][30:46])), '1', None, 'BAND-F', 'pair_bandF_decision.csv', note='arithmetic mean of the half-bit thresholds of ring indices 30-45 (A-56)')
+    R('ring.ring37.halfbit', float(thr0['half-bit'][37]), '1', None, 'RING-36', 'pair_curves.csv', note='substitute ring of the reference-star GT')
+    R('ring.BAND_F.mean_halfbit', float(np.mean(thr0['half-bit'][30:46])), '1', None, 'BAND-F', 'pair_bandF_decision.csv', note='arithmetic mean of the half-bit thresholds of ring indices 30-45')
     for o, tag in zip(ov, ('all30', 'star20x20_23', 'series13')):
         for q in ('n_raw_vs_3bin_differ', 'n_any_width_differs_from_raw', 'n_class_change_across_widths', 'n_raw_numeric', 'n_raw_bound', 'n_raw_undetermined', 'n_raw_reentry', 'n_pairs_frc_e_all12_numeric'):
             R(f'overview.{tag}.{q}', o[q], 'count', o['n_pairs'], 'FRC-A/FRC-B/FRC-D/FRC-E', 'sensitivity_overview.csv', note=o['criterion'])
@@ -567,7 +567,7 @@ def main():
         gid = g['group_id']; n = len(g['members']); S = summaries[gid]
         for est in ('FRC-A', 'FRC-B', 'FRC-D(5-bin)', 'FRC-D(7-bin)'):
             s = S[est]; e = est.split('(')[0]; kk = f'cond.{gid}.{est.replace("(", "_").replace(")", "")}'
-            R(kk + '.median_text', s['median_text'], 'nm', s['n_for_median'], e, 'condition_crossings.csv', note='order-statistic median (prereg 4.2); † marks re-entry')
+            R(kk + '.median_text', s['median_text'], 'nm', s['n_for_median'], e, 'condition_crossings.csv', note='order-statistic median; † marks re-entry')
             R(kk + '.median_lo_nm', num(s['median_lo_nm']), 'nm', s['n_for_median'], e, 'condition_crossings.csv')
             R(kk + '.median_hi_nm', num(s['median_hi_nm']), 'nm', s['n_for_median'], e, 'condition_crossings.csv')
             R(kk + '.min_nm', num(s['numeric_min_nm']), 'nm', s['n_numeric'], e, 'condition_crossings.csv')
@@ -583,20 +583,20 @@ def main():
                 R(f'{kk}.{q}', num(r[q]), '1', n, e, 'condition_fixed_rings.csv')
             if name.startswith('RING'):
                 R(f'{kk}.n_above_halfbit', r['n_above_halfbit'], 'count', n, e, 'condition_fixed_rings.csv')
-        A = [p['a56'] for p in g['members']]; a56c = ('amendment A-56 (L7); exploratory count over already-seen pairs, not the prereg 5.2 decision '
-                                                      '(the 90 % / 70 % limits of 5.2 are applied only to confirmatory and merged sets with at least 6 pairs)')
-        R(f'cond.{gid}.BAND_F.a56_n_pairs_criterion_a_met', sum(x['met'] for x in A), 'count', n, 'BAND-F', 'pair_bandF_decision.csv', note=a56c)
-        R(f'cond.{gid}.BAND_F.a56_n_pairs_mean_above', sum(x['mean_ok'] for x in A), 'count', n, 'BAND-F', 'pair_bandF_decision.csv', note=a56c + '; mean clause only')
-        R(f'cond.{gid}.BAND_F.a56_n_pairs_majority', sum(x['maj_ok'] for x in A), 'count', n, 'BAND-F', 'pair_bandF_decision.csv', note=a56c + '; majority clause only')
+        A = [p['crit'] for p in g['members']]; crit_cond_note = ('exploratory count over first-analysis pairs, not the prespecified decision '
+                                                      '(its 90 % / 70 % limits apply only to the new realizations and merged sets with at least 6 pairs)')
+        R(f'cond.{gid}.BAND_F.crit_n_pairs_criterion_a_met', sum(x['met'] for x in A), 'count', n, 'BAND-F', 'pair_bandF_decision.csv', note=crit_cond_note)
+        R(f'cond.{gid}.BAND_F.crit_n_pairs_mean_above', sum(x['mean_ok'] for x in A), 'count', n, 'BAND-F', 'pair_bandF_decision.csv', note=crit_cond_note + '; mean clause only')
+        R(f'cond.{gid}.BAND_F.crit_n_pairs_majority', sum(x['maj_ok'] for x in A), 'count', n, 'BAND-F', 'pair_bandF_decision.csv', note=crit_cond_note + '; majority clause only')
         R(f'cond.{gid}.ring37.n_above_halfbit', sum(x['r37'] for x in A), 'count', n, 'RING-36', 'pair_bandF_decision.csv',
-          note='ring index 37; substitute ring only for conditions with the reference-star GT (A-14)')
+          note='ring index 37; substitute ring only for conditions with the reference-star GT')
         nb = [x for x in A if x['cpF'] is not None]
         if nb:
-            b56 = ('criterion 5.2 (b) read as in A-56; C_res_prime copied from registration/ring_fidelity_curves.csv (registered there as ring_fidelity.*.C_res_prime.*); '
-                   'exploratory count, not the prereg 5.2 decision; n = pairs with a ring-fidelity row')
-            R(f'cond.{gid}.BAND_F.a56_n_pairs_C_res_prime_mean_positive', sum(x['cpF'] > 0 for x in nb), 'count', len(nb), 'BAND-F', ['pair_bandF_decision.csv'], note=b56)
-            R(f'cond.{gid}.RING_36.a56_n_pairs_C_res_prime_positive', sum(x['cp36'] > 0 for x in nb), 'count', len(nb), 'RING-36', ['pair_bandF_decision.csv'], note=b56)
-            R(f'cond.{gid}.ring37.a56_n_pairs_C_res_prime_positive', sum(x['cp37'] > 0 for x in nb), 'count', len(nb), 'RING-36', ['pair_bandF_decision.csv'], note=b56)
+            b56 = ('criterion (b): sign of the band mean of C_res_prime; C_res_prime copied from registration/ring_fidelity_curves.csv (registered there as ring_fidelity.*.C_res_prime.*); '
+                   'exploratory count, not the prespecified decision; n = pairs with a ring-fidelity row')
+            R(f'cond.{gid}.BAND_F.crit_n_pairs_C_res_prime_mean_positive', sum(x['cpF'] > 0 for x in nb), 'count', len(nb), 'BAND-F', ['pair_bandF_decision.csv'], note=b56)
+            R(f'cond.{gid}.RING_36.crit_n_pairs_C_res_prime_positive', sum(x['cp36'] > 0 for x in nb), 'count', len(nb), 'RING-36', ['pair_bandF_decision.csv'], note=b56)
+            R(f'cond.{gid}.ring37.crit_n_pairs_C_res_prime_positive', sum(x['cp37'] > 0 for x in nb), 'count', len(nb), 'RING-36', ['pair_bandF_decision.csv'], note=b56)
         for kq in ('FRC-C:raw', 'FRC-C:ma3', 'FRC-D:raw', 'FRC-D:ma3'):
             if kq in S:
                 x = S[kq]; R(f'cond.{gid}.{kq.replace(":", ".")}.crossing_nm', x.nm, 'nm', n, kq.split(':')[0], 'condition_mean_curve.csv',
@@ -609,23 +609,23 @@ def main():
         # A one-line summary is stored for FRC-C (raw) only; for the FRC-A median it would follow from the parity of k
         # against N rather than from the data, so only the per-k fractions are kept.
         if r['k'] == 1 and r['statistic'] == 'FRC-C(raw)':
-            a10n = ('amendment A-10 (L7): FRC-S summary of FRC-C (raw); predicate of a sentence whose subject is "the crossing of the mean curve"; '
+            stab_note = ('FRC-S summary of FRC-C (raw); predicate of a sentence whose subject is "the crossing of the mean curve"; '
                     f'N = {r["N"]}, smallest k at which the criterion holds for k and every larger k\' = {r["smallest_k_sustained"]}, literal smallest k = '
-                    f'{r["smallest_k_literal"]}, branch {r["a10_branch"]} (N < 6 -> could not be assessed; N >= 6 and k <= N - 2 -> stabilizes; '
-                    'N >= 6 and k = N - 1 or N -> does not stabilize; full-N value a status -> undefined); American spelling (L10)')
-            R(f'{kk}.stabilisation', r['a10_wording'], 'text', r['N'], 'FRC-S', 'frc_s_summary.csv',
-              note=a10n + '; before 2026-11-11 (day 4) this key held the pre-amendment string (see change_log)')
-            R(f'{kk}.a10_branch', r['a10_branch'], 'text', r['N'], 'FRC-S', 'frc_s_summary.csv', note=a10n)
+                    f'{r["smallest_k_literal"]}, branch {r["stability_branch"]} (N < 6 -> could not be assessed; N >= 6 and k <= N - 2 -> stabilizes; '
+                    'N >= 6 and k = N - 1 or N -> does not stabilize; full-N value a status -> undefined)')
+            R(f'{kk}.stabilisation', r['stability_wording'], 'text', r['N'], 'FRC-S', 'frc_s_summary.csv',
+              note=stab_note + '; the one-line summary quoted in the text')
+            R(f'{kk}.stability_branch', r['stability_branch'], 'text', r['N'], 'FRC-S', 'frc_s_summary.csv', note=stab_note)
             R(f'{kk}.smallest_k_sustained', r['smallest_k_sustained'], 'k', r['N'], 'FRC-S', 'frc_s_summary.csv',
-              note='A-10, part 1: smallest k for which at least 95 % of the subsets are within +-20 nm of the full-N value at k and at every larger k\'; '
-                   'k = N always qualifies; to be read only through the A-10 branch')
+              note='smallest k for which at least 95 % of the subsets are within +-20 nm of the full-N value at k and at every larger k\'; '
+                   'k = N always qualifies; to be read only through the stability_branch value')
             R(f'{kk}.smallest_k_literal', r['smallest_k_literal'], 'k', r['N'], 'FRC-S', 'frc_s_summary.csv',
-              note='literal reading of prereg 4.2 (smallest k meeting the 95 % criterion), tabulated beside the A-10 value')
+              note='literal reading of the rule (smallest k meeting the 95 % criterion), tabulated beside the sustained value')
     ec.registry._write(reg, frag)
 
     def sha(p):
         return hashlib.sha256(Path(p).read_bytes()).hexdigest()
-    summary = dict(generated=datetime.datetime.now().isoformat(timespec='seconds'), data_class=LABEL, prereg_items='8.1 items 8 and 9',
+    summary = dict(generated=datetime.datetime.now().isoformat(timespec='seconds'), data_class=LABEL, analysis_items='FRC sensitivity and FRC-S stability',
                    n_pairs=len(P), n_groups=len(G), n_sanity_checks=len(checks), n_sanity_fail=n_fail, n_registry_entries=len(reg['entries']),
                    python=sys.version.split()[0], numpy=np.__version__, evalchain=ec.__version__,
                    threads={k: os.environ.get(k) for k in ('OMP_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS')},

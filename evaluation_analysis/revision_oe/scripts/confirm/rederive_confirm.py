@@ -52,22 +52,6 @@ WRAP_SCOPES = ('any_role', 'halves_only')
 #   'without_U' : the pairs of the set whose FRC-A crossing is not U
 #   'all_pairs' : every pair of the set
 BOOT_COUNTS = ('without_U', 'all_pairs')
-# Prespecified analysis choices: the letter chosen for each (see READINGS) and its meaning in this code.
-#   NW-02  rank of an imputed U in the photon-count test (U_RANKS)
-#   NW-03  U values leave the width bootstrap of the rank correlation before the draw
-#   NW-06  fixed-ring values of a pair below 90 % illumination coverage are left out
-#   NW-07  reconstructions whose phase error reaching pi blanks C_res' (WRAP_SCOPES)
-#   NW-08  pairs counted toward the 8 pairs of a bootstrap interval (BOOT_COUNTS)
-#   NW-12  substitute ring of the reference star condition: ring 37 for the condition, or each pair's own
-NW_NAMES = {'NW-02': {'a': 'class', 'b': 'outside'},
-            'NW-03': {'a': 'before_draw'},
-            'NW-06': {'a': 'exclude'},
-            'NW-07': {'a': 'any_role', 'b': 'halves_only'},
-            'NW-08': {'a': 'without_U', 'b': 'all_pairs'},
-            'NW-12': {'a': 'a14', 'b': 'per_pair'}}
-NW_KEYS = {'NW-02': 'u_rank', 'NW-03': 'u_removal', 'NW-06': 'ring_ineligible', 'NW-07': 'wrap_scope', 'NW-08': 'boot_count',
-           'NW-12': 'alt_c01'}
-NW06_NOT_ASKED = 'removed'                 # non-eligible pairs left out of the set: the coverage rule does not arise
 STAT_KEYS = """unit/<uid>/<name>            raw_nm raw_status raw_class raw_bound_nm ma3_* RING_16 RING_36 RING_36_halfbit BAND_C BAND_F
                              frc_eligible coverage rmse_circ_rad mae_circ_rad C_GT_16 C_GT_36 C_res_prime_36 wrap_flag ...
 cond/<layer>/c<NN>/<name>    FRC_A.* FRC_B.* (n_pairs n_U n_for_median median_defined median_lo median_hi median_lo_class
@@ -84,7 +68,7 @@ fine/<layer>/c01|c19/<place>/...  place = ring36 | bandF | alt<m>: a_num a_den b
 unit/<uid>/REGA_<name>       dx dz rmse0 rmse C_GT36 boundary (REG-A of the replacement condition, conditions 1 and 19)
 rank/<layer>/<metric>/...    metric = FRC_A | RING_16 | RMSE: rho rho_defined lo hi n_units n_min n_max n_w<width>
                              n_undefined_replicates
-A wrap-flagged full (wrap_full; R-1 not approved, AM01 318) has its C_GT_16, C_GT_36, C_GT_<alt> and C_GT_BAND_F empty."""
+A full whose phase error reaches pi (wrap_full) has its C_GT_16, C_GT_36, C_GT_<alt> and C_GT_BAND_F empty."""
 
 
 class RederiveError(RuntimeError):
@@ -480,7 +464,7 @@ def boot_mean_curve(curves, valids, cond, stat_no, sy7='a', rd21='a', eligible=N
     if n < 8:
         return None
     if sy7 != 'a' or rd21 != 'a':
-        raise RederiveError('only SY-7 (a) and RD-21 (a) are implemented in the re-derivation')
+        raise RederiveError('only symmetric interval ends (sy7 a) with U replicates left out (rd21 a) are implemented')
     R = rings(); yy = np.array(curves); vv = np.array(valids)
     el = np.ones(n, bool) if eligible is None else np.asarray(eligible, bool)
     idx = np.random.default_rng([SEED, int(cond), int(stat_no)]).integers(0, n, size=(N_BOOT, n))
@@ -539,7 +523,7 @@ def stratified_rank_test(strata):
         if a and b:
             n_enum *= math.comb(len(a) + len(b), len(a))
     if n_enum > ENUM_LIMIT:
-        raise RederiveError('more than 10^7 relabellings: PR 219 samples 200,000 of them, which the re-derivation does not implement')
+        raise RederiveError('more than 10^7 relabellings: the analysis plan then samples 200,000, which is not implemented')
     total = {0: 1}; u2_obs = 0; n_a = n_b = 0; count = 1
     for a, b in strata:
         if not a or not b:
@@ -643,7 +627,7 @@ def _pairs(members, ev, rd24='a'):
 def condition_stats(stats, rows, ev, cond, layers, rd, do_boot=True):
     for layer in layers:
         key = f'cond/{layer}/c{cond:02d}'
-        pairs = _pairs(rm.layer_sets(rows, cond, 'frc')[layer], ev, rd['RD-24'])
+        pairs = _pairs(rm.layer_sets(rows, cond, 'frc')[layer], ev, rd['low_coverage_as_U'])
         fulls = [ev[r['uid']] for r in rm.layer_sets(rows, cond, 'gt')[layer] if r['uid'] in ev and 'rmse_circ_rad' in ev[r['uid']]] \
             if layer != 'mac' else []
         stats[key + '/n_pairs_members'] = len(rm.layer_sets(rows, cond, 'frc')[layer])
@@ -655,7 +639,7 @@ def condition_stats(stats, rows, ev, cond, layers, rd, do_boot=True):
         if do_b:                                              # 8 or more pairs; boot_count says which pairs count
             rule = rd.get('boot_count')
             if rule not in BOOT_COUNTS:
-                raise RederiveError('the count of PR 211 (reading NW-08, boot_count) is not given')
+                raise RederiveError('the rule for the pairs counted toward a bootstrap (boot_count) is not given')
             n_gate = sum(p['raw']['cls'] != 'U' for p in pairs) if rule == 'without_U' else len(pairs)
             stats[key + '/boot_pairs_counted'] = n_gate; stats[key + '/boot_count_rule'] = rule
             do_b = n_gate >= 8
@@ -674,7 +658,7 @@ def condition_stats(stats, rows, ev, cond, layers, rd, do_boot=True):
             d = dict(n=len(pairs), n_not_eligible=sum(not e for e in elig), status=c['status'], nm=c['nm'], bound_nm=c['bound_nm'])
             d['class'] = c['cls']
             if do_b:
-                b = boot_mean_curve(cv, vv, cond, stat_no, rd['SY-7'], rd['RD-21'], eligible=elig)
+                b = boot_mean_curve(cv, vv, cond, stat_no, rd['boot_interval_ends'], rd['meancurve_U_rule'], eligible=elig)
                 if b:
                     d['n_U_replicates'] = b['n_U_replicates']
                     if b['interval']:
@@ -708,17 +692,17 @@ def count_effect(stats, rows, ev, layers, rd):
     Two imputations of U (favourable and unfavourable) bracket each p value."""
     ur = rd.get('u_rank')
     if ur not in U_RANKS:
-        raise RederiveError('the rank of an imputed U (reading NW-02, u_rank) is not given')
+        raise RederiveError('the rank of an imputed U in the photon-count test (u_rank) is not given')
     for tag, hi_c, lo_c in (('w150', 4, 5), ('w182', 3, 2)):
         for layer in layers:
             key = f'count/{layer}/{tag}'
-            hi = _pairs(rm.layer_sets(rows, hi_c, 'frc')[layer], ev, rd['RD-24']); lo = _pairs(rm.layer_sets(rows, lo_c, 'frc')[layer], ev, rd['RD-24'])
+            hi = _pairs(rm.layer_sets(rows, hi_c, 'frc')[layer], ev, rd['low_coverage_as_U']); lo = _pairs(rm.layer_sets(rows, lo_c, 'frc')[layer], ev, rd['low_coverage_as_U'])
             kh = [rank_key(p['raw']) for p in hi]; kl = [rank_key(p['raw']) for p in lo]
             stats[key + '/n_hi_all'] = len(hi); stats[key + '/n_lo_all'] = len(lo)
             # n_hi, n_lo: pairs whose crossing is not U
             stats[key + '/n_hi'] = sum(k is not None for k in kh); stats[key + '/n_lo'] = sum(k is not None for k in kl)
             stats[key + '/n_U_hi'] = sum(k is None for k in kh); stats[key + '/n_U_lo'] = sum(k is None for k in kl)
-            if rd['RD-30'] == 'a':      # favourable to "high counts are shorter": high U shortest, low U longest
+            if rd['u_imputation'] == 'a':      # favourable to "high counts are shorter": high U shortest, low U longest
                 fav = (_impute(kh, 'short', ur), _impute(kl, 'long', ur)); unf = (_impute(kh, 'long', ur), _impute(kl, 'short', ur))
             else:                       # both groups at the same end
                 fav = (_impute(kh, 'short', ur), _impute(kl, 'short', ur)); unf = (_impute(kh, 'long', ur), _impute(kl, 'long', ur))
@@ -726,10 +710,10 @@ def count_effect(stats, rows, ev, layers, rd):
             # FRC-A: the claim is "shorter at high counts" = small U of the high group
             stats[key + '/FRC_A.U_fav'] = t_f['U']; stats[key + '/FRC_A.U_unfav'] = t_u['U']
             stats[key + '/FRC_A.p_primary_fav'] = t_f['p_le']; stats[key + '/FRC_A.p_primary_unfav'] = t_u['p_le']
-            if rd['SY-6'] == 'a':       # the two imputations are redefined for the reverse claim: they swap ends
+            if rd['reverse_claim_rule'] == 'a':       # the two imputations are redefined for the reverse claim: they swap ends
                 stats[key + '/FRC_A.p_reverse_fav'] = t_u['p_ge']; stats[key + '/FRC_A.p_reverse_unfav'] = t_f['p_ge']
             else:
-                raise RederiveError('only SY-6 rule (a) is implemented in the re-derivation')
+                raise RederiveError('only rule (a) for the reverse claim (imputations swap ends) is implemented')
             stats[key + '/enumeration'] = t_f['enumeration']
             vh = [p['RING_16'] for p in hi if p.get('RING_16') is not None]; vl = [p['RING_16'] for p in lo if p.get('RING_16') is not None]
             t = stratified_rank_test([(vh, vl)])
@@ -744,9 +728,9 @@ def count_effect(stats, rows, ev, layers, rd):
                     v = [ev[r['uid']]['rmse_circ_rad'] for r in rm.layer_sets(rows, cond, 'gt')[lay] if r['uid'] in ev and 'rmse_circ_rad' in ev[r['uid']]]
                     return (float(np.median(v)) if v else None), len(v)
                 (mh, nh), (ml, nl) = med(hi_c, 'conf'), med(lo_c, 'conf'); cls = 'confirmatory'
-                if rd['RD-05'] == 'a' and (nh == 0 or nl == 0):
+                if rd['z_merged_when_missing'] == 'a' and (nh == 0 or nl == 0):
                     (mh, nh), (ml, nl) = med(hi_c, 'merged'), med(lo_c, 'merged'); cls = 'merged'
-                elif rd['RD-05'] == 'b':
+                elif rd['z_merged_when_missing'] == 'b':
                     cls = 'confirmatory' if (nh and nl) else 'mixed'
                     if nh == 0:
                         mh, nh = med(hi_c, 'merged')
@@ -847,9 +831,9 @@ def rank_correlation(stats, rows, ev, layers, rd):
                     rs.append((x, ranks[k:k + len(v)])); k += len(v)
                 lo, hi, n_nan = strat_boot(rs, stat_no)
                 stats[key + '/n_undefined_replicates'] = n_nan
-                if rd['SY-10'] == 'a' and 4 * n_nan > N_BOOT:
+                if rd['rho_undefined_rule'] == 'a' and 4 * n_nan > N_BOOT:
                     lo = hi = None
-                elif rd['SY-10'] == 'b' and n_nan:
+                elif rd['rho_undefined_rule'] == 'b' and n_nan:
                     lo = hi = None
                 stats[key + '/lo'] = lo; stats[key + '/hi'] = hi
 
@@ -858,7 +842,7 @@ def registration_median(stats, rows, by_uid, ev, O, cond, layers, sy8, log):
     """Fine-band replacement condition: median of C_GT at ring 36 after REG-A over the full reconstructions of the
     condition (sy8 'a': every full, 'b': confirmatory fulls)."""
     if sy8 == 'c':
-        raise RederiveError('SY-8 (c) (REG-B as well) is not implemented in the re-derivation')
+        raise RederiveError('registration over REG-A and REG-B (sy8 c) is not implemented')
     sets = rm.layer_sets(rows, cond, 'gt'); want = sets['merged'] if sy8 == 'a' else sets['conf']
     res = {}
     for r in want:
@@ -910,23 +894,32 @@ def unit_stats(stats, ev):
 
 
 # Driver
-# Analysis choices fixed before the new realizations were read.  Letters as in the analysis plan; the named keys
-# repeat them under the names this code uses.  Besides the NW choices above:
-#   RD-01 a  loader by lineage (width series: own procedure; triplet arms, phantoms, P5: triplets); the full of a
-#            pseedB half pair is the first-analysis pseedB full of the same forward data
-#   RD-05 a  Z uses merged data for both count levels when one level has no confirmatory full
-#   RD-21 a  U replicates of the mean-curve bootstrap are left out and counted; above a quarter, no interval
-#   RD-23 a  pilot pseedB placed after the pseedB series in the fixed order
-#   RD-24 a  a pair below 90 % illumination coverage counts as U
-#   RD-30 a  U imputed per group: favourable case high-count U shortest and low-count U longest, and the reverse
-#   RD-33 b  truth of P4 rounds 4 and 5: the round-1 truth file with the same checksum
-#   SY-6 a   for the reverse claim the two imputations swap ends; it holds only if both give p <= 0.05
-#   SY-7 a   bootstrap interval ends by sy7_ends
-#   SY-8 a   registration median over every full of the condition
-#   SY-10 a  undefined rho replicates are left out and counted; above a quarter, no interval
-READINGS = {'NW-02': 'a', 'NW-03': 'a', 'NW-06': 'a', 'NW-07': 'a', 'NW-08': 'a', 'NW-12': 'a', 'RD-01': 'a', 'RD-05': 'a',
-            'RD-21': 'a', 'RD-23': 'a', 'RD-24': 'a', 'RD-30': 'a', 'RD-33': 'b', 'SY-10': 'a', 'SY-6': 'a', 'SY-7': 'a',
-            'SY-8': 'a', 'alt_c01': 'a14', 'boot_count': 'without_U', 'ring_ineligible': 'exclude', 'u_rank': 'class',
+# Analysis choices fixed before the new realizations were read.
+#   loader_rule              'a': loader by lineage (width series: own procedure; triplet arms, phantoms, P5:
+#                            triplets); the full of a pseedB half pair is the first-analysis pseedB full of the same data
+#   z_merged_when_missing    'a': Z uses merged data for both count levels when one level has no confirmatory full
+#   meancurve_U_rule         'a': U replicates of the mean-curve bootstrap are left out and counted; above a quarter,
+#                            no interval
+#   pilot_pseedb_order       'a': pilot pseedB placed after the pseedB series in the fixed order
+#   low_coverage_as_U        'a': a pair below 90 % illumination coverage counts as U
+#   u_imputation             'a': U imputed per group: favourable case high-count U shortest and low-count U longest,
+#                            and the reverse
+#   p4_truth_rule            'b': truth of P4 rounds 4 and 5 is the round-1 truth file with the same checksum
+#   reverse_claim_rule       'a': for the reverse claim the two imputations swap ends; it holds only if both give
+#                            p <= 0.05
+#   boot_interval_ends       'a': bootstrap interval ends by sy7_ends
+#   registration_median_set  'a': registration median over every full of the condition
+#   rho_undefined_rule       'a': undefined rho replicates are left out and counted; above a quarter, no interval
+#   u_rank      rank of an imputed U in the photon-count test (U_RANKS)
+#   u_removal   U values leave the width bootstrap of the rank correlation before the draw
+#   ring_ineligible  fixed-ring values of a pair below 90 % illumination coverage are left out
+#   wrap_scope  reconstructions whose phase error reaching pi blanks C_res' (WRAP_SCOPES)
+#   boot_count  pairs counted toward the 8 pairs of a bootstrap interval (BOOT_COUNTS)
+#   alt_c01     substitute ring of the reference star condition: ring 37 for the condition (ALT_RULES)
+READINGS = {'loader_rule': 'a', 'z_merged_when_missing': 'a', 'meancurve_U_rule': 'a', 'pilot_pseedb_order': 'a',
+            'low_coverage_as_U': 'a', 'u_imputation': 'a', 'p4_truth_rule': 'b', 'reverse_claim_rule': 'a',
+            'boot_interval_ends': 'a', 'registration_median_set': 'a', 'rho_undefined_rule': 'a',
+            'alt_c01': 'a14', 'boot_count': 'without_U', 'ring_ineligible': 'exclude', 'u_rank': 'class',
             'u_removal': 'before_draw', 'wrap_scope': 'any_role'}
 
 
@@ -937,7 +930,7 @@ def run(rows, rd, mode, out_dir, layers=('merged', 'expl', 'conf'), registration
     ``rd``: the analysis choices (READINGS).  Returns (stats, per-unit evaluations)."""
     alt_rule, wrap_scope = rd.get('alt_c01'), rd.get('wrap_scope')
     if alt_rule not in ALT_RULES or wrap_scope not in WRAP_SCOPES:
-        raise RederiveError('readings NW-12 (alt_c01) and NW-07 (wrap_scope) are not given; they come from reading_values')
+        raise RederiveError('the analysis choices alt_c01 (substitute ring) and wrap_scope are not given')
     O = Originals(); Originals.shared = O
     by_uid = {r['uid']: r for r in rows}; ev = {}; skipped = []
     want = [r for r in rows if r.get('accepted') is True and r.get('loader')
@@ -957,12 +950,12 @@ def run(rows, rd, mode, out_dir, layers=('merged', 'expl', 'conf'), registration
     count_effect(stats, rows, ev, slayers, rd)
     for c in (1, 19):
         if c in conds:
-            fine_band(stats, rows, ev, c, slayers, rd['RD-24'], alt_rule)
+            fine_band(stats, rows, ev, c, slayers, rd['low_coverage_as_U'], alt_rule)
     rank_correlation(stats, rows, ev, slayers, rd)
     if registration:
         for c in (1, 19):
             if c in conds:
-                registration_median(stats, rows, by_uid, ev, O, c, slayers, rd['SY-8'], log)
+                registration_median(stats, rows, by_uid, ev, O, c, slayers, rd['registration_median_set'], log)
     out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     doc = dict(schema=1, mode=mode, common_path=COMMON_PATH, original_files=O.files, readings=rd, u_rank=rd.get('u_rank'), alt_rule_c01=alt_rule, wrap_scope=wrap_scope,
                evaluated=sorted(ev),
@@ -985,7 +978,7 @@ def main(argv=None):
     ap.add_argument('--no-registration', action='store_true'); ap.add_argument('--no-bootstrap', action='store_true')
     a = ap.parse_args(argv)
     rd = dict(READINGS)
-    res = rm.build(a.c04, a.c03, a.server_manifest, None, None, None, None, rd['RD-01'], rd['RD-23'], rd['RD-33'])
+    res = rm.build(a.c04, a.c03, a.server_manifest, None, None, None, None, rd['loader_rule'], rd['pilot_pseedb_order'], rd['p4_truth_rule'])
     rows = res['rows']
     rm.write_outputs(res, a.out)
     run(rows, rd, 'stat', a.out, registration=not a.no_registration, boot=not a.no_bootstrap,

@@ -18,7 +18,7 @@ ARRAYS = ec.C04 / '60_eval' / 'gt_only_20261111'
 FWD_CORE = ec.paths.SIM_ROOT / 'core' / 'batey_lmj_ptycho_forward_benchmark_v6_sweep.py'
 C02_MODES = ec.paths.SIM_ROOT / 'campaigns' / 'c02_batey930_20260907' / '00_geometry' / 'mode_count_crosscheck.json'
 FWD = ec.C03 / '20_forward'
-LABEL = 'exploratory (already-seen data)'
+LABEL = 'exploratory (first-analysis data)'
 
 
 def sha256(path):

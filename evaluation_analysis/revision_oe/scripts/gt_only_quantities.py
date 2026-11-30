@@ -130,7 +130,7 @@ def main():
                          substitute_ratio=float(P[dec['substitute_ring']] / P[ec.RING_16]) if dec['substitute_ring'] is not None else None,
                          BAND_C_mean_P_GT=bc, BAND_F_mean_P_GT=bf, BAND_F_over_BAND_C=bf / bc,
                          rank_of_ring36_in_bandF_descending=int(1 + sum(P[m] > P[ec.RING_36] for m in ec.BAND_F)),
-                         rule='prereg 4.5: if P_GT(36)/P_GT(16) < 0.05, repeat on BAND-F mean and on the nearest ring of index 30-45 with ratio >= 0.05 (lower index on a tie)'))
+                         rule='if P_GT(36)/P_GT(16) < 0.05, repeat on BAND-F mean and on the nearest ring of index 30-45 with ratio >= 0.05 (lower index on a tie)'))
         src = [str(T_S), str(T_P)]
         frag.add(f'P_GT.{key}.ratio_36_over_16', dec['ratio_36_over_16'], '1', src, estimator_id='ring_correlations.P_GT', note=desc)
         frag.add(f'P_GT.{key}.substitute_needed', dec['substitute_needed'], 'bool', src, estimator_id='ring_correlations.P_GT')
@@ -223,8 +223,8 @@ def main():
         frag.add(f'gt_ripple.ref_star.{kk}', v, '1' if 'fraction' in kk else 'rad', [str(T_R), str(OUT / 'gt_ripple_vs_edge_distance.csv')],
                  estimator_id='phantom.gt_ripple', note='116 nm grid, reference star; edge = 0.5 contour of the resampled occupancy; flat level = median at >= 7 px')
     summary['ripple'] = ripple
-    summary['ripple_sanity_vs_plan_evidence'] = dict(evidence=dict(gap_extreme=EVID['gap_extreme'], gold_extreme=EVID['gold_extreme'], flat=EVID['flat'], overshoot=EVID['overshoot']),
-                                                     note='plan evidence used the centre row of Figure_03 ref_gt_phase; here the whole field')
+    summary['ripple_sanity_vs_earlier_estimate'] = dict(evidence=dict(gap_extreme=EVID['gap_extreme'], gold_extreme=EVID['gold_extreme'], flat=EVID['flat'], overshoot=EVID['overshoot']),
+                                                     note='the earlier estimate used the centre row of the Figure 3 GT phase; here the whole field')
     np.savez_compressed(ARRAYS / 'gt_ripple_ref_star.npz', gt_116_filtered=gp, gt_unfiltered_at_nodes=native_at_nodes, ideal_step_116=step116,
                         ideal_softstep_116=soft116, occupancy_116=a['occupancy'], edge_pixels=edge, edge_distance_px=dist, x_um=ec.GRID146, z_um=ec.GRID146)
 
@@ -351,7 +351,7 @@ def main():
             assert (edge_.astype(int) + interior + background == 1).all()
             for name, m in (('edge', edge_), ('interior', interior), ('background', background)):
                 mrow.append(dict(object=key, run_id=rid, grid='native C297', pixel_nm=float(a['pixel_nm']), n_side=n, dilation_iterations=it,
-                                 prereg_role=role, region=name, n_pixels=int(m.sum()),
+                                 mask_role=role, region=name, n_pixels=int(m.sum()),
                                  area_fraction=float(m.mean()), n_pixels_in_evaluation_mask=int((m & ev).sum()),
                                  area_fraction_in_evaluation_mask=float((m & ev).sum() / ev.sum()),
                                  edge_core_fraction=float(core.mean()), occupancy_gt_0p5_fraction=float(occ.mean()),
@@ -366,11 +366,11 @@ def main():
                 if key != 'ref_star':
                     frag.add(f'region_mask.{key}.dil{it}.{name}.area_fraction', float(m.mean()), '1', [str(T_M)], estimator_id='phantom.error_region_decomposition',
                              note=f'native C297, {"primary" if it == 2 else "sensitivity"}; gradient and dilation on the whole field, then cropped to the '
-                                  'evaluation window (amendment A-18); GT-only (no reconstruction error is used)')
+                                  'evaluation window; GT-only (no reconstruction error is used)')
         for it in (2, 4, 6):
             # dilation inside the window (sensitivity)
             edge_w = ndi.binary_dilation(core, structure=st, iterations=it)
-            reg3 = rows3(edge_w, 'sensitivity (A-18): dilation inside the 297 x 297 window (primary of this table before A-18)', it)
+            reg3 = rows3(edge_w, 'sensitivity (window dilation): dilation inside the 297 x 297 window (earlier primary definition)', it)
             store[f'edge_windowdil_dil{it}'] = edge_w
             mrow[-1]['pixels_differing_from_primary'] = mrow[-2]['pixels_differing_from_primary'] = mrow[-3]['pixels_differing_from_primary'] = \
                 int((edge_w != store[f'edge_dil{it}']).sum())
@@ -378,18 +378,18 @@ def main():
                 if key != 'ref_star':
                     frag.add(f'region_mask.{key}.windowdil_dil{it}.{name}.area_fraction', float(m.mean()), '1', [str(T_M)],
                              estimator_id='phantom.error_region_decomposition',
-                             note='native C297, sensitivity variant (amendment A-18): edge core cropped to the window, dilation inside the window; '
-                                  'this was the primary of this table before A-18; GT-only')
+                             note='native C297, sensitivity variant: edge core cropped to the window, dilation inside the window; '
+                                  'GT-only')
         # Not prespecified: the 3 x 3 (8-connected) element, 2 iterations; only this element reproduces the region areas
         # of the earlier quick estimate.
         # whole field, then cropped
         edge8 = ndi.binary_dilation(core_e, structure=np.ones((3, 3), bool), iterations=2)[win]
-        store['edge_box3x3_dil2_not_preregistered'] = edge8
-        for name, m in rows3(edge8, 'not preregistered: 3x3 element (reproduces the plan evidence)', 2):
+        store['edge_box3x3_dil2_variant'] = edge8
+        for name, m in rows3(edge8, 'not prespecified: 3x3 element (reproduces the earlier quick estimate)', 2):
             if key != 'ref_star':
                 frag.add(f'region_mask.{key}.box3x3_dil2.{name}.area_fraction', float(m.mean()), '1', [str(T_M)],
-                         note='NOT preregistered (3 x 3 element); shown only because it reproduces the areas of the plan evidence; '
-                              'whole field then cropped (amendment A-18)')
+                         note='not prespecified (3 x 3 element); shown only because it reproduces the areas of the earlier quick estimate; '
+                              'whole field then cropped')
         # cross-check with the independent whole-field masks of phantom_frc_regions.py, if present
         pr = OUT.parent / 'phantom-rank' / 'phantom_region_masks.csv'
         if pr.exists() and key in ('cellular', 'curvilinear'):
@@ -400,12 +400,12 @@ def main():
                         it = int(q['dilation_iterations'])
                         for name in ('edge', 'interior', 'background'):
                             mine = [r['area_fraction'] for r in mrow if r['object'] == key and r['dilation_iterations'] == it and r['region'] == name
-                                    and r['prereg_role'] in ('primary', 'sensitivity')][0]
+                                    and r['mask_role'] in ('primary', 'sensitivity')][0]
                             assert abs(mine - float(q[name + '_area_fraction'])) < 1e-12, (key, it, name, mine, q[name + '_area_fraction'])
             summary.setdefault('region_mask_crosscheck_phantom_rank', {})[key] = 'whole-field masks agree with phantom-rank/phantom_region_masks.csv to 1e-12 (dilations 2, 4, 6)'
         np.savez_compressed(ARRAYS / f'region_masks_{key}_native_C297.npz', **store)
-        mask_summary[key] = {r['region']: r['area_fraction'] for r in mrow if r['object'] == key and r['prereg_role'] == 'primary'}
-        mask_summary[key].update({'box3x3_' + r['region']: r['area_fraction'] for r in mrow if r['object'] == key and r['prereg_role'].startswith('not')})
+        mask_summary[key] = {r['region']: r['area_fraction'] for r in mrow if r['object'] == key and r['mask_role'] == 'primary'}
+        mask_summary[key].update({'box3x3_' + r['region']: r['area_fraction'] for r in mrow if r['object'] == key and r['mask_role'].startswith('not')})
         mask_summary[key]['edge_core'] = float(core.mean())
         mask_summary[key]['evaluation_mask_coverage'] = float(ev.mean()); mask_summary[key]['gt_identical_across_seeds'] = None
         for other in ids[1:]:                                           # the masks do not depend on the realization
@@ -413,8 +413,8 @@ def main():
             mask_summary[key]['gt_identical_across_seeds'] = bool(np.max(abs(a2['gt_phase'] - a['gt_phase'])) < 1e-12)
     write_csv(T_M, mrow)
     summary['region_masks'] = mask_summary
-    summary['region_mask_sanity_vs_plan_evidence'] = dict(evidence={k: v for k, v in EVID.items() if 'area' in k},
-                                                          note='plan evidence: quick calculation on the Figure_06 arrays with a +/-2 pixel widening')
+    summary['region_mask_sanity_vs_earlier_estimate'] = dict(evidence={k: v for k, v in EVID.items() if 'area' in k},
+                                                          note='earlier quick estimate on the Figure 6 arrays with a +/-2 pixel widening')
     summary['substitute_ring'] = {r['object']: {k: r[k] for k in ('ratio_36_over_16', 'substitute_needed', 'substitute_ring', 'substitute_period_center_nm',
                                                                   'substitute_ratio', 'n_bandF_rings_at_or_above_0p05', 'max_ratio_in_bandF', 'argmax_ratio_in_bandF',
                                                                   'BAND_F_over_BAND_C', 'rank_of_ring36_in_bandF_descending')} for r in srow}

@@ -45,7 +45,7 @@ def frc_rows(checks):
             inputs += [run[k]['path'] for k in ('full', 'even', 'odd')] + [run['truth_path']]
             ident = dict(object=obj, dataset=ds, condition_number=cond, seed=seed, run_id=rid, label=LABEL, engine=ENGINE)
             fx = ec.fixed_ring_values(res['f'])
-            base = dict(**ident, region='C146', grid='matched116_C146', role='main (prereg 4.12)', pixel_nm=116.0, n_px=146,
+            base = dict(**ident, region='C146', grid='matched116_C146', role='main', pixel_nm=116.0, n_px=146,
                         illumination25_coverage=row['illumination25_coverage'], frc_eligible=row['frc_eligible'],
                         rmse_full_rad=row['rmse_circ_rad'], mae_full_rad=row['mae_circ_rad'])
             for key in ('raw', 'ma3', 'ma5', 'ma7'):
@@ -254,22 +254,22 @@ def decomposition(checks, reuse=False):
             mask_rows.append(dict(object=obj, definition=f'dilation {n} (whole-field gradient, cropped)', gradient_threshold_rad_per_px=GRAD_THRESHOLD,
                                   dilation_iterations=n, edge_core_fraction=float(core.mean()),
                                   **{k + '_area_fraction': float(v.mean()) for k, v in regions[n].items()}, label=LABEL))
-        mask_rows.append(dict(object=obj, definition='NOT preregistered: 3 x 3 element, 2 iterations (reproduces the plan evidence)',
+        mask_rows.append(dict(object=obj, definition='3 x 3 element, 2 iterations (outside the analysis plan; reproduces the preliminary scan)',
                               gradient_threshold_rad_per_px=GRAD_THRESHOLD, dilation_iterations=2, edge_core_fraction=float(core.mean()),
                               **{k + '_area_fraction': float(v.mean()) for k, v in regions8.items()}, label=LABEL))
         for n in DILATIONS:
-            mask_rows.append(dict(object=obj, definition=f'dilation {n} (whole-field gradient, dilation inside the 297 x 297 window; reading of prereg 8.1 item 7)',
+            mask_rows.append(dict(object=obj, definition=f'dilation {n} (whole-field gradient, dilation inside the 297 x 297 window)',
                                   gradient_threshold_rad_per_px=GRAD_THRESHOLD, dilation_iterations=n, edge_core_fraction=float(core.mean()),
                                   **{k + '_area_fraction': float(v.mean()) for k, v in regions7[n].items()},
                                   pixels_differing_from_main=int((regions7[n]['edge'] != regions[n]['edge']).sum()), label=LABEL))
         for q in rec_masks:
             # The independent table labels the whole-field masks 'primary'/'sensitivity' and the
             # window-dilation masks with a longer 'sensitivity (...)' role.
-            if q['object'] == obj and q['prereg_role'] in ('primary', 'sensitivity'):
-                checks.num(f'{obj} region mask', f"{q['region']} area fraction, dilation {q['dilation_iterations']}, whole-field definition (A-18; independent computation of prereg 8.1 item 7)",
+            if q['object'] == obj and q['mask_role'] in ('primary', 'sensitivity'):
+                checks.num(f'{obj} region mask', f"{q['region']} area fraction, dilation {q['dilation_iterations']}, whole-field definition (independent mask computation)",
                            q['area_fraction'], float(regions[int(q['dilation_iterations'])][q['region']].mean()), 1e-12, COH_MASKS)
-            elif q['object'] == obj and q['prereg_role'].startswith('sensitivity (A-18)'):
-                checks.num(f'{obj} region mask', f"{q['region']} area fraction, dilation {q['dilation_iterations']}, window-dilation reading (independent computation of prereg 8.1 item 7)",
+            elif q['object'] == obj and q['mask_role'].startswith('sensitivity (window dilation)'):
+                checks.num(f'{obj} region mask', f"{q['region']} area fraction, dilation {q['dilation_iterations']}, window-dilation variant (independent mask computation)",
                            q['area_fraction'], float(regions7[int(q['dilation_iterations'])][q['region']].mean()), 1e-12, COH_MASKS)
         mask_rows.append(dict(object=obj, definition='dilation 2 (gradient and dilation inside the 297 x 297 crop only)',
                               gradient_threshold_rad_per_px=GRAD_THRESHOLD, dilation_iterations=2, edge_core_fraction=None,
@@ -335,17 +335,17 @@ def decomposition(checks, reuse=False):
                                  within_0p001rad_dx_min_nm=r['tol_dx_min_nm'], within_0p001rad_dx_max_nm=r['tol_dx_max_nm'],
                                  within_0p001rad_dz_min_nm=r['tol_dz_min_nm'], within_0p001rad_dz_max_nm=r['tol_dz_max_nm'],
                                  sign_convention='vector by which the reconstruction is moved (GT fixed); the unshifted reconstruction is displaced from GT by the opposite vector',
-                                 note='REG-A is an oracle: the RMSE after registration is a lower bound (prereg 4.6)'))
+                                 note='REG-A is an oracle: the RMSE after registration is a lower bound'))
             for state, e, rm in (('unregistered', e0, rm0), ('REG-A', r['error'], r['rmse_after'])):
                 for n in DILATIONS:
                     for q in decompose(e, mask[sl], regions[n]):
                         dec_rows.append(dict(**ident, registration=state, definition='main' if n == 2 else 'sensitivity', dilation_iterations=n,
                                              total_rmse_rad=rm, **q))
                     for q in decompose(e, mask[sl], regions7[n]):
-                        dec_rows.append(dict(**ident, registration=state, definition='window-dilation reading (item 7 mask)', dilation_iterations=n,
+                        dec_rows.append(dict(**ident, registration=state, definition='window-dilation variant', dilation_iterations=n,
                                              total_rmse_rad=rm, **q))
                 for q in decompose(e, mask[sl], regions8):
-                    dec_rows.append(dict(**ident, registration=state, definition='not preregistered (3x3 element)', dilation_iterations=2, total_rmse_rad=rm, **q))
+                    dec_rows.append(dict(**ident, registration=state, definition='3x3 element (outside the analysis plan)', dilation_iterations=2, total_rmse_rad=rm, **q))
                 if state == 'unregistered':
                     for q in decompose(e, mask[sl], regions_crop):
                         dec_rows.append(dict(**ident, registration=state, definition='sensitivity (crop-only mask)', dilation_iterations=2, total_rmse_rad=rm, **q))
@@ -363,8 +363,8 @@ def main():
     # Loose comparison with the values of an earlier preliminary scan (2 decimals)
     def dec(obj, image, region, key):
         return next(r[key] for r in dec_rows if r['object'] == obj and r['image'] == image and r['registration'] == 'unregistered'
-                    and r['definition'] == 'not preregistered (3x3 element)' and r['region'] == region)
-    EV = 'oe_paper_rev/_workspace/00_plan_investigation_evidence.json (R2-29, preliminary scan on Figure_06 arrays, 2 decimals)'
+                    and r['definition'] == '3x3 element (outside the analysis plan)' and r['region'] == region)
+    EV = 'earlier preliminary scan on the Figure 6 arrays (2 decimals)'
     for obj, region, key, val in [('curvilinear', 'edge', 'area_fraction', .32), ('curvilinear', 'edge', 'squared_error_fraction', .55),
                                   ('curvilinear', 'edge', 'region_rmse_rad', .371), ('curvilinear', 'background', 'area_fraction', .66),
                                   ('curvilinear', 'background', 'squared_error_fraction', .44), ('curvilinear', 'background', 'region_rmse_rad', .233),
@@ -401,12 +401,12 @@ def main():
                         ('rmse_after_rad', 'rad'), ('mae_before_rad', 'rad'), ('mae_after_rad', 'rad')):
             reg(f'{k}.{q}', r[q], unit, r['n_realizations'], 'REG-A', [files['reg']], note='oracle registration; RMSE after is a lower bound')
     for r in dec_rows:
-        if r['definition'] not in ('main', 'sensitivity', 'window-dilation reading (item 7 mask)'):
+        if r['definition'] not in ('main', 'sensitivity', 'window-dilation variant'):
             continue
         k = (f"phantom.{r['object']}.{r['image'].replace(' ', '_').replace('(', '').replace(')', '').replace('=', '')}."
              f"{'regions' if r['definition'] in ('main', 'sensitivity') else 'regions_windowdil'}.{'regA' if r['registration'] == 'REG-A' else 'unreg'}.dil{r['dilation_iterations']}.{r['region']}")
         for q, unit in (('area_fraction', '1'), ('squared_error_fraction', '1'), ('concentration_ratio', '1'), ('region_rmse_rad', 'rad')):
-            reg(f'{k}.{q}', r[q], unit, r['n_realizations'], 'REGION-DECOMP (prereg 4.12)', [files['dec']])
+            reg(f'{k}.{q}', r[q], unit, r['n_realizations'], 'REGION-DECOMP', [files['dec']])
     if FRAGMENT.exists():
         old = json.loads(FRAGMENT.read_text())
         keep = {k: v for k, v in old['entries'].items() if not k.startswith('phantom.')}

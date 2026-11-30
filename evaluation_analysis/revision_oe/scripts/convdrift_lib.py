@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import evalchain as ec  # noqa: E402
 
 OUT = ec.ANALYSIS / 'convergence-drift'
-LABEL = 'exploratory (already-seen data)'
+LABEL = 'exploratory (first-analysis data)'
 WIDTH_IDS = ['d030', 'd045', 'd060', 'd075', 'd090', 'd105', 'd120', 'd135', 'd150', 'd165', 'd182', 'd200', 'd220']
 PREREG_POINTS = (25, 50, 75, 100, 150, 200, 300, 400, 500)     # prespecified iterations k <= 500
 CONV_THRESHOLD_RAD = 0.003                                     # converged if |RMSE(500) - RMSE(400)| <= 3 mrad

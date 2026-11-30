@@ -127,7 +127,7 @@ def evaluate_triplet_116(run, shift=None, non_blas=False):
     ``shift`` (Fourier registration) is not part of this chain and must be None.
     """
     if shift is not None:
-        raise NotImplementedError('registration (prereg 4.6) is not part of the common chain')
+        raise NotImplementedError('registration is not part of the common chain')
     d = load_triplet(run); x = d['x_m'] * 1e6; z = d['z_m'] * 1e6
     truth = load_truth(run['truth_path'], d['x_m'], d['z_m'], run['forward_config'])
     if not truth['valid'].all():

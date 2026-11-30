@@ -55,7 +55,8 @@ ARM_NAME = {'cc_S2_offset_d120_mid': 'S2', 'cc_S3_offset_d182_lo': 'S3', 'b30_N1
             'b30_N2_curves_d120_mid': 'N2', 'b30_star_d120_mid': 'B30star'}
 SAMPLE_OF_COND = {16: 'cellular', 17: 'curvilinear', 18: 'star_ext'}
 # two resumed runs whose continuation was accepted before the evaluation
-PRIOR_ACCEPTED_JOBS = {'P1a-09-cc_S3_seed1_pseedB__even': 'L27 (AM04 A-74)', 'P1a-09-cc_S3_seed1_pseedB__odd': 'L27 (AM04 A-74)'}
+PRIOR_ACCEPTED_JOBS = {'P1a-09-cc_S3_seed1_pseedB__even': 'continuation accepted',
+                       'P1a-09-cc_S3_seed1_pseedB__odd': 'continuation accepted'}
 RELAUNCH_NOTE = re.compile(r'from checkpoint iter\s*\d+', re.I)       # one match per resumed segment of a run
 # fixed order of the series in a condition
 SERIES_RANK_A = {'A': 0, 'pilot': 1, 'pseedB': 2, 'pilot_pseedB': 3, 'new': 4, 'P5': 5}
@@ -202,7 +203,7 @@ def september_records(c03, configs, inventory=INVENTORY, controls=CONTROLS):
         by.setdefault(m['control_id'], {})[m['variant']] = m
     for cid, v in by.items():
         if cid not in COND_OF_CONTROL:
-            raise MembersError(f'control {cid} of the record list has no condition number (PR 324)')
+            raise MembersError(f'control {cid} of the record list has no condition number')
         a, b = v['A_triplet'], v['B_fullonly']
 
         def side(m, halves):
@@ -256,7 +257,7 @@ def september_rows(recs):
             row = _base_row('C03:' + r['name'] + ('' if s == 'A' else '_pseedB'), 'C03')
             row.update(stage='c03', queue_class='c03', job_ids=r['job'] if s == 'A' or 'job_B' not in r else r['job_B'],
                        manifest_file=r['source'], manifest_status='recorded', n_iterations=r['n_iterations'], grid=r['grid'],
-                       a57_required=False, condition_no=r['cond'], condition_key=COND_KEY[r['cond']], width_urad=f['width'],
+                       resume_check_required=False, condition_no=r['cond'], condition_key=COND_KEY[r['cond']], width_urad=f['width'],
                        count_level=f['count_level'], sample=_sample(r['cond']), series=_series(r, s), round=None,
                        lineage=r['lineage'], loader=None, status_role='exploratory',
                        data_class_frc='exploratory' if pair else 'none', data_class_gt='exploratory',
@@ -335,7 +336,7 @@ def _classify_forward(facts, fwd_local, recs, cond_key, problems, unit):
         if facts['rng_seed'] != RNG_SEED_SEPT and 1 in cond_key and same_science(cond_key[1], facts['sci'], drop_rng=True):
             # the round is the rank of rng_seed, set by the caller
             return 19, 'P5', None, 'triplet', None, None, None
-        problems.append(f'{unit}: forward configuration matches no condition of PR 324')
+        problems.append(f'{unit}: forward configuration matches no condition of the first analysis')
         return None, None, None, None, None, None, None
     seed = facts['counts_seed']
     for r in recs:
@@ -353,11 +354,11 @@ def _classify_forward(facts, fwd_local, recs, cond_key, problems, unit):
         for k, n in ((1, 4), (2, 5)):
             if seed == base + (n - 1) * 1000:
                 return cond, 'new', k, 'triplet', None, None, None
-    problems.append(f'{unit}: counts seed follows no rule of PR 483')
+    problems.append(f'{unit}: counts seed follows no seed rule of the new realizations')
     return cond, None, None, None, None, None, None
 
 
-def _a57(job_rows, targets, verdicts):
+def _resume_check(job_rows, targets, verdicts):
     """(required, verdict, segments): a verdict is required when a job was retried or ran in two or more segments."""
     required = False; all_ok = True; seg_max = 1
     for r in job_rows:
@@ -386,11 +387,11 @@ def _read_keyed(path, key):
     return {r[key]: r for r in rows}
 
 
-def campaign_rows(c04, c03, recs, cond_key, configs, server_manifest, mac_manifest, t_cut, a57_targets=None, a57_verdicts=None,
-                  rd01='a', rd33='b'):
+def campaign_rows(c04, c03, recs, cond_key, configs, server_manifest, mac_manifest, t_cut, resume_targets=None, resume_verdicts=None,
+                  loader_rule='a', truth_rule='b'):
     problems = []; rows = []
     returns = discover_returns(c04); ret_folders = _return_folders(c04)
-    targets = _read_keyed(a57_targets, 'job_id'); verdicts = _read_keyed(a57_verdicts, 'job_id')
+    targets = _read_keyed(resume_targets, 'job_id'); verdicts = _read_keyed(resume_verdicts, 'job_id')
     rec_by_name = {r['name']: r for r in recs}
     srv_sha = sha256_file(server_manifest); mac_sha = sha256_file(mac_manifest) if mac_manifest else None
 
@@ -497,15 +498,15 @@ def campaign_rows(c04, c03, recs, cond_key, configs, server_manifest, mac_manife
             elif os.path.isfile(mac_fl):
                 row['truth_sha256'] = _ledger_hash(mac_fl, f'20_forward/{unit}/truth_object_maps.h5')
             if not os.path.isdir(fwd_local) and done:             # forward not returned (P4 rounds 4, 5): round-1 truth
-                if rd33 != 'b':
-                    raise MembersError(f'{tag}:{unit}: the forward folder is not on this machine and reading RD-33 is ({rd33}); '
-                                       'only (b) is implemented')
+                if truth_rule != 'b':
+                    raise MembersError(f'{tag}:{unit}: the forward folder is not on this machine and truth_rule is ({truth_rule}); '
+                                       'only (b), the round-1 truth with the same checksum, is implemented')
                 sub = next((u for u in sorted(os.listdir(os.path.join(c04, '20_forward')))
                             if not is_side_file(u) and u.endswith(unit.split('-', 2)[-1]) and u.startswith(stage + '-r1-')), None)
                 sub_ledger = os.path.join(c04, 'jobs', 'checksums', f'{sub}__fwd.sha256') if sub else None
                 sub_hash = _ledger_hash(sub_ledger, f'20_forward/{sub}/truth_object_maps.h5') if sub and os.path.isfile(sub_ledger) else None
                 if sub is None or sub_hash is None or sub_hash != row.get('truth_sha256'):
-                    problems.append(f'{tag}:{unit}: no substitute truth with the same ledger hash (RD-33 b)')
+                    problems.append(f'{tag}:{unit}: no substitute truth with the same ledger hash')
                 else:
                     sdir = os.path.join(c04, '20_forward', sub)
                     row.update(truth_path=os.path.join(sdir, 'truth_object_maps.h5'), forward_config=os.path.join(sdir, 'used_config.yaml'),
@@ -519,8 +520,8 @@ def campaign_rows(c04, c03, recs, cond_key, configs, server_manifest, mac_manife
         row['checksum_file'] = ';'.join(have) if have else None
         row['checksum_lines'] = sum(len(_ledger_lines(p)) for p in have) if have else None
         files_ok = bool(base) and all(os.path.isfile(os.path.join(base, r_, 'reconstruction.h5')) for r_ in roles)
-        a57_req, a57_v, seg = (_a57(job_rows, targets, verdicts) if (tag == 'MAC' and done) else (False, None, None))
-        row.update(a57_required=a57_req, a57_verdict=a57_v, _segments=seg)
+        resume_req, resume_v, seg = (_resume_check(job_rows, targets, verdicts) if (tag == 'MAC' and done) else (False, None, None))
+        row.update(resume_check_required=resume_req, resume_check_verdict=resume_v, _segments=seg)
         reasons = []
         if not done:
             # never run: held (hold-...) or closed without a run (not-run-...)
@@ -528,13 +529,13 @@ def campaign_rows(c04, c03, recs, cond_key, configs, server_manifest, mac_manife
             reasons.append(('not run: ' if st.startswith(('hold-', 'not-run-')) else 'not finished: ') + st)
         else:
             if not row['ended_before_tcut']:
-                reasons.append('ended after T_cut')
+                reasons.append('ended after the queue cut-off')
             if not files_ok:
                 reasons.append('output files not found')
             if len(have) != len(ledger) or not ledger:
                 reasons.append('checksum ledger missing')
-            if a57_req and a57_v != 'accept':
-                reasons.append('resumed row without a verdict (A-57)')
+            if resume_req and resume_v != 'accept':
+                reasons.append('resumed row without an acceptance verdict')
         row.update(accepted=not reasons, reject_reason='; '.join(reasons) or None)
         return row
 
@@ -565,15 +566,15 @@ def campaign_rows(c04, c03, recs, cond_key, configs, server_manifest, mac_manife
             if len(mate) == 1:
                 r['x_partner_uid'] = mate[0]['uid']; mate[0]['x_partner_uid'] = r['uid']
             else:
-                problems.append(f"{r['uid']}: {len(mate)} Mac units with the same forward data")
+                problems.append(f"{r['uid']}: {len(mate)} second-engine units with the same forward data")
     return rows, problems, dict(server_manifest_sha256=srv_sha, mac_manifest_sha256=mac_sha)
 
 
 # Statistics membership, fixed order, layers, width members
-def finish_rows(rows, rd01='a', rd23='a'):
-    if rd01 != 'a':
-        raise MembersError(f'reading RD-01 ({rd01}) is not implemented in the independent re-derivation; only (a)')
-    rank = {'a': SERIES_RANK_A, 'b': SERIES_RANK_B}[rd23]
+def finish_rows(rows, loader_rule='a', pilot_order='a'):
+    if loader_rule != 'a':
+        raise MembersError(f'loader_rule ({loader_rule}) is not implemented; only (a), the loader chosen by lineage')
+    rank = {'a': SERIES_RANK_A, 'b': SERIES_RANK_B}[pilot_order]
     for r in rows:
         r['loader'] = {'triplet': 'triplet116', 'control': 'control116'}.get(r.get('lineage'))
         stats = r.get('status_role') in ('record', 'exploratory') and r.get('queue_class') in ('stat', 'c03') and r.get('accepted') is True
@@ -636,8 +637,8 @@ def width_members(rows, layer, metric):
     return {w: sorted(v, key=lambda r: (int(r.get('condition_no') or 0), int(r.get('order_in_condition') or 0), r['uid'])) for w, v in out.items()}
 
 
-def build(c04=C04_DEFAULT, c03=C03_DEFAULT, server_manifest=None, mac_manifest=None, t_cut=None, a57_targets=None, a57_verdicts=None,
-          rd01='a', rd23='a', rd33='b', inventory=INVENTORY, controls=CONTROLS):
+def build(c04=C04_DEFAULT, c03=C03_DEFAULT, server_manifest=None, mac_manifest=None, t_cut=None, resume_targets=None, resume_verdicts=None,
+          loader_rule='a', pilot_order='a', truth_rule='b', inventory=INVENTORY, controls=CONTROLS):
     c04 = str(c04).rstrip('/'); c03 = str(c03).rstrip('/')
     if server_manifest is None:
         cands = [os.path.join(f, 'jobs', 'a100', 'run_manifest.csv') for f in _return_folders(c04)]
@@ -654,20 +655,22 @@ def build(c04=C04_DEFAULT, c03=C03_DEFAULT, server_manifest=None, mac_manifest=N
     recs, cond_key, problems = september_records(c03, configs, inventory, controls)
     rows = september_rows(recs)
     crows, p2, info = campaign_rows(c04, c03, recs, cond_key, configs, str(server_manifest), mac_manifest and str(mac_manifest), t_cut,
-                                    a57_targets, a57_verdicts, rd01, rd33)
-    rows = finish_rows(rows + crows, rd01, rd23)
+                                    resume_targets, resume_verdicts, loader_rule, truth_rule)
+    rows = finish_rows(rows + crows, loader_rule, pilot_order)
     uids = [r['uid'] for r in rows]
     if len(set(uids)) != len(uids):
         problems.append('a unit key appears twice')
     info.update(c04=c04, c03=c03, server_manifest=str(server_manifest), mac_manifest=mac_manifest and str(mac_manifest), t_cut=t_cut,
-                inventory=str(inventory), controls=str(controls), readings=dict(RD01=rd01, RD23=rd23, RD33=rd33), n_rows=len(rows))
+                inventory=str(inventory), controls=str(controls),
+                readings=dict(loader_rule=loader_rule, pilot_pseedb_order=pilot_order, p4_truth_rule=truth_rule),
+                n_rows=len(rows))
     return dict(rows=rows, problems=problems + p2, inputs=info)
 
 
 # Output and row-by-row comparison with another units table
 OUT_COLUMNS = ['uid', 'unit_id', 'engine_tag', 'engine', 'stage', 'queue_class', 'job_ids', 'manifest_file', 'manifest_sha256',
                'manifest_status', 'start', 'end', 'ended_before_tcut', 'ended_before_nominal', 'n_iterations', 'grid', 'attempts',
-               'a57_required', 'a57_verdict', 'condition_no', 'condition_key', 'width_urad', 'count_level', 'sample', 'series', 'round',
+               'resume_check_required', 'resume_check_verdict', 'condition_no', 'condition_key', 'width_urad', 'count_level', 'sample', 'series', 'round',
                'order_in_condition', 'lineage', 'loader', 'status_role', 'data_class_frc', 'data_class_gt', 'in_stats_frc',
                'in_stats_gt', 'path_full', 'path_even', 'path_odd', 'src_full', 'forward_dir', 'truth_path', 'forward_config',
                'truth_sha256', 'truth_substituted_from', 'ckpt_dir', 'frame_corrections_final', 'stability_timeline',
@@ -675,14 +678,14 @@ OUT_COLUMNS = ['uid', 'unit_id', 'engine_tag', 'engine', 'stage', 'queue_class',
                'p2_group', 'realization']
 # columns compared one cell against one cell (the kinds say how); free texts and bookkeeping are not compared
 COMPARE = dict(stage='text', queue_class='text', engine_tag='text', manifest_status='text', n_iterations='int', attempts='int0',
-               ended_before_tcut='bool', ended_before_nominal='bool', a57_required='bool', accepted='bool',
+               ended_before_tcut='bool', ended_before_nominal='bool', resume_check_required='bool', accepted='bool',
                condition_no='int', width_urad='width', count_level='text', sample='text', series='text', round='int',
                lineage='text', loader='text', status_role='text', data_class_frc='text', data_class_gt='text',
                in_stats_frc='bool', in_stats_gt='bool', twin_uid='text', x_partner_uid='text')
 COMPARE_PATHS = dict(path_full='path', path_even='path', path_odd='path', src_full='text', truth_path='path', forward_config='path',
                      truth_sha256='text', truth_substituted_from='text', return_folder='path', checksum_file='pathset',
                      checksum_lines='int')
-NOT_COMPARED = ('exclude_reason', 'reject_reason', 'resume_segments', 'a57_verdict', 'job_ids', 'manifest_file', 'manifest_sha256',
+NOT_COMPARED = ('exclude_reason', 'reject_reason', 'resume_segments', 'resume_check_verdict', 'job_ids', 'manifest_file', 'manifest_sha256',
                 'start', 'end', 'grid', 'condition_key', 'forward_dir', 'ckpt_dir', 'frame_corrections_final', 'stability_timeline',
                 'done_record', 'postcheck_ok', 'postcheck_reasons', 'checksum_ok', 'checksum_verified_at', 'server_done_at',
                 'appledouble_count', 'control_uid', 'p2_group', 'realization', 'order_in_condition (compared as sequences)')
@@ -739,14 +742,14 @@ def diff_units(mine, main_rows, paths=True):
     a = {r['uid']: r for r in mine}; b = {r['uid']: r for r in main_rows}
     out = []
     for uid in sorted(set(a) - set(b)):
-        out.append(dict(uid=uid, column='(row)', kind='missing in the main table'))
+        out.append(dict(uid=uid, column='(row)', kind='missing in the other table'))
     for uid in sorted(set(b) - set(a)):
-        out.append(dict(uid=uid, column='(row)', kind='missing in the re-derivation'))
+        out.append(dict(uid=uid, column='(row)', kind='missing in this table'))
     cols = dict(COMPARE, **(COMPARE_PATHS if paths else {}))
     for uid in sorted(set(a) & set(b)):
         for col, kind in cols.items():
             if col not in b[uid]:
-                out.append(dict(uid=uid, column=col, kind='column missing in the main table')); continue
+                out.append(dict(uid=uid, column=col, kind='column missing in the other table')); continue
             if _norm(a[uid].get(col), kind) != _norm(b[uid].get(col), kind):
                 out.append(dict(uid=uid, column=col, kind='cell differs'))
     for d in out:
@@ -832,14 +835,14 @@ def write_diff(diff, path):
 
 def main(argv=None):
     import argparse
-    ap = argparse.ArgumentParser(description='WP-15: independent units table and its comparison with the main units.csv')
+    ap = argparse.ArgumentParser(description='Units table of the evaluation: membership and fixed order of the realizations')
     ap.add_argument('--c04', default=C04_DEFAULT); ap.add_argument('--c03', default=C03_DEFAULT)
     ap.add_argument('--server-manifest'); ap.add_argument('--mac-manifest'); ap.add_argument('--t-cut')
-    ap.add_argument('--a57-targets'); ap.add_argument('--a57-verdicts')
-    ap.add_argument('--rd01', default='a'); ap.add_argument('--rd23', default='a'); ap.add_argument('--rd33', default='b')
-    ap.add_argument('--out', required=True, help='output folder (qa/)')
+    ap.add_argument('--resume-targets'); ap.add_argument('--resume-verdicts')
+    ap.add_argument('--loader-rule', default='a'); ap.add_argument('--pilot-order', default='a'); ap.add_argument('--truth-rule', default='b')
+    ap.add_argument('--out', required=True, help='output folder')
     a = ap.parse_args(argv)
-    res = build(a.c04, a.c03, a.server_manifest, a.mac_manifest, a.t_cut, a.a57_targets, a.a57_verdicts, a.rd01, a.rd23, a.rd33)
+    res = build(a.c04, a.c03, a.server_manifest, a.mac_manifest, a.t_cut, a.resume_targets, a.resume_verdicts, a.loader_rule, a.pilot_order, a.truth_rule)
     hashes = write_outputs(res, a.out)
     print(f"rows {len(res['rows'])}; problems {len(res['problems'])}; rederive_units.csv sha256 {hashes['rederive_units.csv']}")
     by = {r['uid']: r for r in res['rows']}

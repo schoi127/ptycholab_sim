@@ -81,11 +81,11 @@ def main():
                  n_pairs_A=1, n_full=2, label=LABEL, engine=ENGINE)
         table.append(v)
         t4 = TABLE4[cid]
-        checks.num(cid, 'Table 4 RMSE realization 1 (4 decimals)', t4[1], round(v['rmse_A_rad'], 4), 1e-9, f'{MANUSCRIPT}:218-232')
-        checks.num(cid, 'Table 4 RMSE realization 2 (4 decimals)', t4[2], round(v['rmse_B_rad'], 4), 1e-9, f'{MANUSCRIPT}:218-232')
+        checks.num(cid, 'Table 4 RMSE realization 1 (4 decimals)', t4[1], round(v['rmse_A_rad'], 4), 1e-9, f'{MANUSCRIPT}, Table 4')
+        checks.num(cid, 'Table 4 RMSE realization 2 (4 decimals)', t4[2], round(v['rmse_B_rad'], 4), 1e-9, f'{MANUSCRIPT}, Table 4')
         disp = {'numeric': f"{v['ma3_nm']:.1f}" if v['ma3_nm'] is not None else '', 'S': f"<{v['ma3_bound_nm']:.1f}" if v['ma3_bound_nm'] else '', 'U': 'U', 'L': 'L'}[v['ma3_rank_class']]
-        checks.text(cid, 'Table 4 three-bin crossing (1 decimal, bound as <)', t4[0], disp, f'{MANUSCRIPT}:218-232')
-    checks.num('d120', 'xi at 120 urad (prereg 5.4: 418.6 nm)', 418.6, round(vals['d120']['xi_nm'], 1), 1e-9, 'PREREGISTRATION.md 5.4')
+        checks.text(cid, 'Table 4 three-bin crossing (1 decimal, bound as <)', t4[0], disp, f'{MANUSCRIPT}, Table 4')
+    checks.num('d120', 'xi at 120 urad (expected 418.6 nm)', 418.6, round(vals['d120']['xi_nm'], 1), 1e-9, 'analysis plan')
 
     # 120 urad represented by every pair with that forward input: cc_S2 seed1-3 plus d120
     runs = {r['run_id']: r for r in ec.load_inventory()}; s2 = []
@@ -108,7 +108,7 @@ def main():
             xs = [u['xi_nm'] for u in us]
             if crossing:
                 cls = [u[ykey + '_rank_class'] for u in us]; n_u = cls.count('U'); n_s = cls.count('S'); n_l = cls.count('L')
-                if treat == 'U excluded (prereg 4.2)':
+                if treat == 'U excluded':
                     keep = [i for i, c in enumerate(cls) if c != 'U']
                     ys = rank_with_classes([us[i][ykey + '_nm'] for i in keep], [cls[i] for i in keep]); xs2 = [xs[i] for i in keep]
                 elif treat == 'bound treated as missing (mandatory sensitivity)':
@@ -121,11 +121,11 @@ def main():
                 n_u = n_s = n_l = 0; ys = [u[ykey] for u in us]; xs2 = xs
             rho = spearman(xs2, ys)
             row = dict(statistic=name, estimator_id=est, subset=subset_label, treatment=treat, n_units=len(xs2), n_widths=len(set(xs2)), n_U=n_u, n_S=n_s, n_L=n_l,
-                       spearman_rho_xi=rho, spearman_rho_width=-rho, permutation_p_two_sided_not_preregistered=perm_p(xs2, ys, stat_no) if len(xs2) >= 5 else None,
-                       bootstrap_lo_xi=None, bootstrap_hi_xi=None, bootstrap_note='not defined: one unit per width, stratified resampling is degenerate (prereg 5.4)',
+                       spearman_rho_xi=rho, spearman_rho_width=-rho, permutation_p_two_sided_descriptive=perm_p(xs2, ys, stat_no) if len(xs2) >= 5 else None,
+                       bootstrap_lo_xi=None, bootstrap_hi_xi=None, bootstrap_note='not defined: one unit per width, stratified resampling is degenerate',
                        label=LABEL, engine=ENGINE, note=(note + ' ' + extra).strip())
             out.append(row); return row
-        r0 = one(units, 'U excluded (prereg 4.2)' if crossing else 'all units')
+        r0 = one(units, 'U excluded' if crossing else 'all units')
         if boot and strata is not None:
             lo, hi, nn = strat_boot(strata, stat_no)
             r0.update(bootstrap_lo_xi=lo, bootstrap_hi_xi=hi, bootstrap_note=f'stratified within width, {N_BOOT} replicates, percentile 95 %, default_rng([20261111, 20, {stat_no}]); '
@@ -137,11 +137,11 @@ def main():
         return r0
 
     sub9 = [v for v in table if v['angular_fwhm_urad'] >= 90]
-    POST = '90-220 urad, 9 widths: POST HOC range defined on the seen data (prereg 5.4), auxiliary only'
+    POST = '90-220 urad, 9 widths: post hoc range chosen after seeing the data, auxiliary only'
     ALL = 'all 13 widths (30-220 urad), one unit per width'
     for units, lab in ((table, ALL), (sub9, POST)):
         corr('FRC-A raw crossing vs xi', 5, 'FRC-A', units, 'raw', lab, crossing=True)
-        corr('FRC-B three-bin crossing vs xi', 5, 'FRC-B', units, 'ma3', lab, crossing=True, note='shown alongside FRC-A (prereg 4.2); same statistic number as FRC-A for the permutation seed')
+        corr('FRC-B three-bin crossing vs xi', 5, 'FRC-B', units, 'ma3', lab, crossing=True, note='shown alongside FRC-A; same statistic number as FRC-A for the permutation seed')
         corr('RING-16 vs xi', 6, 'RING-16', units, 'RING_16', lab)
         corr('full-data RMSE vs xi, A series', 7, 'GT-RMSE', units, 'rmse_A_rad', lab)
         corr('full-data RMSE vs xi, pseedB full', 7, 'GT-RMSE', units, 'rmse_B_rad', lab)
@@ -149,7 +149,7 @@ def main():
         corr('full-data RMSE vs xi, A and pseedB pooled (2 per width)', 7, 'GT-RMSE', pooled, 'y', lab.replace('one unit per width', 'two full-data reconstructions per width'),
              boot=True, strata=[(v['xi_nm'], [v['rmse_A_rad'], v['rmse_B_rad']]) for v in units])
     ext = table + s2
-    V = 'all 13 widths, 120 urad represented by cc_S2 seed1-3 and d120 (prereg 2.1): 16 pairs'
+    V = 'all 13 widths, 120 urad represented by cc_S2 seed1-3 and d120: 16 pairs'
     corr('FRC-A raw crossing vs xi', 5, 'FRC-A', ext, 'raw', V, crossing=True)
     corr('FRC-B three-bin crossing vs xi', 5, 'FRC-B', ext, 'ma3', V, crossing=True)
     corr('RING-16 vs xi', 6, 'RING-16', ext, 'RING_16', V)
@@ -172,14 +172,14 @@ def main():
     # consistency with values stated in the analysis plan and the submitted manuscript
     def rho_of(stat, subset, treat):
         return next(r for r in out if r['statistic'] == stat and r['subset'] == subset and r['treatment'] == treat)
-    P = 'PREREGISTRATION.md 2.2 / 5.4 (preliminary scan: +0.59 for 13 widths, -0.23 for 90-220 urad; 2 decimals)'
-    checks.num('series', 'Spearman(width, raw crossing), 13 widths', 0.59, round(rho_of('FRC-A raw crossing vs xi', ALL, 'U excluded (prereg 4.2)')['spearman_rho_width'], 2), 0.0051, P)
-    checks.num('series', 'Spearman(width, raw crossing), 90-220 urad', -0.23, round(rho_of('FRC-A raw crossing vs xi', POST, 'U excluded (prereg 4.2)')['spearman_rho_width'], 2), 0.0051, P)
-    checks.text('series', '30 urad raw crossing is a bound (prereg 5.4)', 'S', vals['d030']['raw_rank_class'], P)
+    P = 'analysis plan (preliminary scan: +0.59 for 13 widths, -0.23 for 90-220 urad; 2 decimals)'
+    checks.num('series', 'Spearman(width, raw crossing), 13 widths', 0.59, round(rho_of('FRC-A raw crossing vs xi', ALL, 'U excluded')['spearman_rho_width'], 2), 0.0051, P)
+    checks.num('series', 'Spearman(width, raw crossing), 90-220 urad', -0.23, round(rho_of('FRC-A raw crossing vs xi', POST, 'U excluded')['spearman_rho_width'], 2), 0.0051, P)
+    checks.text('series', '30 urad raw crossing is a bound', 'S', vals['d030']['raw_rank_class'], P)
     lo = [vals[c]['raw_nm'] for c in ('d045', 'd060', 'd075')]; hi = [v['raw_nm'] for v in sub9]
-    checks.text('series', 'raw crossings at 45-75 urad within 244-292 nm (prereg 5.4)', 'True', str(all(x is not None and 243.5 <= x <= 292.5 for x in lo)), P)
-    checks.text('series', 'raw crossings at >= 90 urad within 405-539 nm (prereg 5.4)', 'True', str(all(x is not None and 404.5 <= x <= 539.5 for x in hi)), P)
-    M = f'{MANUSCRIPT}:214'
+    checks.text('series', 'raw crossings at 45-75 urad within 244-292 nm', 'True', str(all(x is not None and 243.5 <= x <= 292.5 for x in lo)), P)
+    checks.text('series', 'raw crossings at >= 90 urad within 405-539 nm', 'True', str(all(x is not None and 404.5 <= x <= 539.5 for x in hi)), P)
+    M = f'{MANUSCRIPT}, text accompanying Table 4'
     checks.num('series', 'largest RMSE difference of the two realizations, widths other than 30 urad (manuscript: at most 0.012)', 0.012,
                round(disc['max_within_width_range_excluding_30urad_rad'], 3), 0.0011, M)
     checks.num('series', 'RMSE difference at 30 urad (manuscript 0.030 rad)', 0.030, round(vals['d030']['rmse_abs_difference_rad'], 3), 1e-9, M)
@@ -189,12 +189,12 @@ def main():
     # keys names the U treatment (U excluded), not the representative unit set.
     def role_a60(subset):
         if subset[:20] == V[:20]:
-            return 'representative unit set (A-60; prereg 2.1 and 5.4: 120 urad represented by all its pairs)'
+            return 'representative unit set (120 urad represented by all its pairs)'
         if subset[:20] == POST[:20]:
             return 'auxiliary post hoc range (not representative)'
-        return 'not representative (A-60): one unit per width, reproduction of the pilot value quoted in prereg 5.4; report alongside the representative set'
+        return 'not representative: one unit per width, reproduces the preliminary value; reported alongside the representative set'
     for r in out:
-        r['role_A60'] = role_a60(r['subset'])
+        r['role_in_series'] = role_a60(r['subset'])
     files = dict(values=write_csv(OUT / 'angular_series_values.csv', table + s2), corr=write_csv(OUT / 'angular_rank_correlations.csv', out),
                  disc=write_csv(OUT / 'angular_between_within.csv', [disc]), checks=write_csv(OUT / 'angular_sanity_checks.csv', checks.rows))
 
@@ -207,20 +207,20 @@ def main():
     for r in out:
         sub = next((t for k, t in tag.items() if r['subset'][:20] == k[:20]), None)
         stat = (r['statistic'].replace(' vs xi', '').replace(',', '').replace(' ', '_').replace('(', '').replace(')', '').replace('-', ''))
-        tr = {'U excluded (prereg 4.2)': 'main', 'all units': 'main', 'bound treated as missing (mandatory sensitivity)': 'bound_missing',
+        tr = {'U excluded': 'main', 'all units': 'main', 'bound treated as missing (mandatory sensitivity)': 'bound_missing',
               'U imputed as shortest (bound of the U treatment)': 'U_shortest', 'U imputed as longest (bound of the U treatment)': 'U_longest'}[r['treatment']]
         k = f'angular.rank.{sub}.{stat}.{tr}'
         reg(k + '.rho_xi', r['spearman_rho_xi'], '1', r['n_units'], r['estimator_id'], files['corr'],
-            note=f"Spearman rho of xi and y; rho with the angular width is the negative. {r['subset']}; {r['treatment']}; U {r['n_U']}, S {r['n_S']}. Role: {r['role_A60']}. Not the confirmatory decision of prereg 5.4.")
+            note=f"Spearman rho of xi and y; rho with the angular width is the negative. {r['subset']}; {r['treatment']}; U {r['n_U']}, S {r['n_S']}. Role: {r['role_in_series']}. Exploratory, not a prespecified decision.")
         if r['bootstrap_lo_xi'] is not None:
             reg(k + '.rho_xi_boot95_lo', r['bootstrap_lo_xi'], '1', r['n_units'], r['estimator_id'], files['corr'], note=r['bootstrap_note'])
             reg(k + '.rho_xi_boot95_hi', r['bootstrap_hi_xi'], '1', r['n_units'], r['estimator_id'], files['corr'], note=r['bootstrap_note'])
-        if r['permutation_p_two_sided_not_preregistered'] is not None:
-            reg(k + '.perm_p_not_preregistered', r['permutation_p_two_sided_not_preregistered'], '1', r['n_units'], r['estimator_id'], files['corr'],
-                note='Monte-Carlo permutation p (200,000 permutations), descriptive, outside the preregistration')
+        if r['permutation_p_two_sided_descriptive'] is not None:
+            reg(k + '.perm_p_descriptive', r['permutation_p_two_sided_descriptive'], '1', r['n_units'], r['estimator_id'], files['corr'],
+                note='Monte-Carlo permutation p (200,000 permutations), descriptive, not prespecified')
     for v in table:
         k = f"angular.{v['control_id']}"
-        reg(k + '.xi_nm', v['xi_nm'], 'nm', None, 'XI (prereg 4.7)', files['values'])
+        reg(k + '.xi_nm', v['xi_nm'], 'nm', None, 'XI', files['values'])
         reg(k + '.A.frc_raw_nm', v['raw_nm'], 'nm', 1, 'FRC-A', files['values'], note=f"status {v['raw_status']}, class {v['raw_rank_class']}, bound {v['raw_bound_nm']}, display {v['raw_display']}")
         reg(k + '.A.frc_ma3_nm', v['ma3_nm'], 'nm', 1, 'FRC-B', files['values'], note=f"status {v['ma3_status']}, class {v['ma3_rank_class']}, bound {v['ma3_bound_nm']}, display {v['ma3_display']}")
         reg(k + '.A.RING_16', v['RING_16'], '1', 1, 'RING-16', files['values'])
@@ -238,7 +238,7 @@ def main():
                    output_sha16={k: sha16(v) for k, v in files.items()}, registry_entries=len(entries))
     (OUT / 'angular_run_summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=1) + '\n')
     for r in out:
-        print(f"{r['statistic'][:44]:44s} | {r['subset'][:28]:28s} | {r['treatment'][:22]:22s} n={r['n_units']:2d} rho_xi={r['spearman_rho_xi']:+.3f} p={r['permutation_p_two_sided_not_preregistered']} boot={r['bootstrap_lo_xi']},{r['bootstrap_hi_xi']}")
+        print(f"{r['statistic'][:44]:44s} | {r['subset'][:28]:28s} | {r['treatment'][:22]:22s} n={r['n_units']:2d} rho_xi={r['spearman_rho_xi']:+.3f} p={r['permutation_p_two_sided_descriptive']} boot={r['bootstrap_lo_xi']},{r['bootstrap_hi_xi']}")
     print(disc)
     print('checks', len(checks.rows), 'failed', len(checks.failed), 'seconds', summary['seconds'])
     for r in checks.failed:

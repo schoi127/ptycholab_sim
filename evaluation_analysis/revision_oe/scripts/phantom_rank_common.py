@@ -22,7 +22,7 @@ import evalchain as ec  # noqa: E402
 # spurious floating-point flags of some BLAS builds
 warnings.filterwarnings('ignore', message='.*encountered in matmul')
 
-LABEL = 'exploratory (already-seen data)'
+LABEL = 'exploratory (first-analysis data)'
 OUT = ec.ANALYSIS / 'phantom-rank'
 FRAGMENT = OUT / 'registry_fragment.json'
 ENGINE = 'A100-cupy'           # all first-analysis reconstructions used here

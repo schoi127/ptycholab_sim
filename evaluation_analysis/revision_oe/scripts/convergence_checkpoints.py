@@ -63,7 +63,7 @@ def main():
             with np.load(p) as n:
                 ek = n['error_curve']; assert len(ek) == k and np.array_equal(ek, E[:k])
                 px = n['pos_dx_m'] * 1e9; pz = n['pos_dz_m'] * 1e9
-            rows.append(dict(**base, iteration=k, in_common_set=k in COMMON, in_prereg_points=k in L.PREREG_POINTS,
+            rows.append(dict(**base, iteration=k, in_common_set=k in COMMON, in_planned_points=k in L.PREREG_POINTS,
                              rmse_circ_rad=m['rmse_circ_rad'], mae_circ_rad=m['mae_circ_rad'], phase_pearson_r=m['phase_pearson_r'],
                              E=float(E[k - 1]) if k >= 1 else '', metric_pixels=m['metric_pixels'], state_file=str(p), label=L.LABEL))
             if k >= 25:

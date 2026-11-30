@@ -18,20 +18,20 @@ REGISTRY = ANALYSIS / 'results_registry.json'
 DATA_CLASSES = ('exploratory', 'confirmatory', 'merged')
 ENGINES = ('A100-cupy', 'MAC-shim', 'mixed', 'none')
 FIELDS = ('key', 'value', 'unit', 'n', 'data_class', 'engine', 'source_script', 'source_files', 'date')
-EXPLORATORY_LABEL = 'exploratory (already-seen data)'
+EXPLORATORY_LABEL = 'exploratory (first-analysis data)'
 
 
 def empty_registry():
     return dict(schema_version='1.0',
-                description='Registry of revised numbers for OE 620308 revision_1. Written only through '
-                            'scripts/analysis/evalchain/registry.py::register().',
+                description='Registry of the values reported in the revised paper. Written only through '
+                            'evalchain/registry.py::register().',
                 fields=dict(key='stable identifier', value='unrounded value', unit='unit string',
                             n='number of realizations or pairs (null if not applicable)',
                             data_class='exploratory | confirmatory | merged',
                             engine='A100-cupy | MAC-shim | mixed | none',
                             source_script='script path', source_files='list of table/array paths',
-                            date='ISO date', estimator_id='optional id from 01_prereg/estimators.json',
-                            label='optional; exploratory entries carry "exploratory (already-seen data)"',
+                            date='ISO date', estimator_id='optional estimator id of the analysis plan',
+                            label='optional; set automatically for exploratory entries',
                             note='optional'),
                 allowed=dict(data_class=list(DATA_CLASSES), engine=list(ENGINES)),
                 entries={}, change_log=[])

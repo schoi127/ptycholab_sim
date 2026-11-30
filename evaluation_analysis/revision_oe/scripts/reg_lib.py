@@ -23,7 +23,7 @@ COARSE = np.arange(-36, 37) * STEP_COARSE            # 73 points, +-417.6 nm
 FINE_OFF = np.arange(-11, 12) * 1.0                  # 1 nm grid inside the +-11.6 nm box (integer offsets -11..+11)
 TOL_SET = 1e-3                                       # rad, tolerance set: RMSE within 0.001 rad of the minimum
 N1_SHIFTS = (14.25, 28.5, 57.0, 104.0, 116.0)        # nm, known shifts of the ground truth for null test N1
-EXPLORATORY = 'exploratory (already-seen data)'
+EXPLORATORY = 'exploratory (first-analysis data)'
 
 
 # Fourier-shift operators

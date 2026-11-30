@@ -22,7 +22,7 @@ CONDS = ('reference', 'broad_low', 'd030', 'N1', 'N2')          # CLI names of r
 RENAME = dict(N1='phantom_cellular', N2='phantom_curvilinear')
 STAR = ('reference', 'broad_low', 'd030')
 LOCS = ('ring 16', 'ring 36', 'ring 37', 'BAND_C', 'BAND_F')    # ring 37 = substitute ring of the star
-LABEL = 'exploratory (already-seen data)'
+LABEL = 'exploratory (first-analysis data)'
 # Quantities that need the two half reconstructions exist for the A series only, so under the subset
 # 'all full reconstructions' their n is the number of A-series pairs; this is stated in a CSV column and in the note.
 HALF_Q = ('C_res', 'C_res_prime', 'half_FRC_raw')
@@ -166,7 +166,7 @@ def main():
                   'C_res_ringF_unregistered', 'C_res_ringF_REGA', 'C_res_prime_ringC_unregistered', 'C_res_prime_ringC_REGA',
                   'C_res_prime_ringF_unregistered', 'C_res_prime_ringF_REGA', 'half_FRC_ringF_unregistered', 'half_FRC_ringF_REGA'):
             unit = 'nm' if q.startswith('tol_') else UNIT(q)
-            est = 'REG-A' if ('REGA' in q or q.startswith('tol_')) else 'REG-B' if 'REGB' in q else 'U' if (q.startswith('U_') or q.startswith('inf_')) else 'C_GT/C_res (4.5)' if q.startswith(('C_', 'half')) else 'GT-RMSE (4.4)'
+            est = 'REG-A' if ('REGA' in q or q.startswith('tol_')) else 'REG-B' if 'REGB' in q else 'U' if (q.startswith('U_') or q.startswith('inf_')) else 'C_GT/C_res' if q.startswith(('C_', 'half')) else 'GT-RMSE'
             reg(f'{k}.{q}', r.get(q), unit, nn, est, src, ringnote)
     for r in n2:
         k = f"registration.{r['condition']}.{short(r['member'])}.N2.{r['ring']}"
@@ -191,23 +191,23 @@ def main():
         if r['location'] in LOCS:
             k = f"registration.{r['condition']}.{short(r['member'])}.allrings[{r['location']}]"
             for q in ('C_GT_unregistered', 'U_sup_upward_biased', 'inf', 'null_U_q95', 'null_U_max', 'null_abs_unregistered_q95', 'U_percentile_in_null'):
-                reg(f'{k}.{q}', r[q], '%' if 'percentile' in q else '1', 24 if 'null' in q else 1, 'U / N2 (4.6), BAND and substitute ring (4.5)',
+                reg(f'{k}.{q}', r[q], '%' if 'percentile' in q else '1', 24 if 'null' in q else 1, 'U / N2, BAND and substitute ring',
                     'registration_all_rings_U_null.csv', 'sup over the coarse search box; upward-biased upper bound', b_script)
     for r in bs:
         k = f"registration.{r['condition']}.allrings_summary[{r['subset']}][{r['location']}].{r['quantity']}"
         if 'count' in r:
-            reg(k, r['count'], 'count', r['n'], 'U / N2 (4.6)', 'registration_all_rings_summary.csv', None, b_script)
+            reg(k, r['count'], 'count', r['n'], 'U / N2', 'registration_all_rings_summary.csv', None, b_script)
         else:
             for s in ('median_low', 'median_high', 'min', 'max'):
-                reg(f'{k}.{s}', r[s], '%' if 'percentile' in r['quantity'] else '1', r['n'], 'U / N2 (4.6)', 'registration_all_rings_summary.csv',
+                reg(f'{k}.{s}', r[s], '%' if 'percentile' in r['quantity'] else '1', r['n'], 'U / N2', 'registration_all_rings_summary.csv',
                     'order-statistic median (two middle values for even n)', b_script)
     for r in ss:
         k = f"registration.{r['condition']}.states_summary[{r['subset']}][{r['state']}][{r['location']}].{r['quantity']}"
         for s in ('median_low', 'median_high', 'min', 'max'):
-            reg(f'{k}.{s}', r[s], '1', r['n'], 'C_GT/C_res/C_res-prime (4.5) after REG (4.6)', 'registration_states_bands_summary.csv',
+            reg(f'{k}.{s}', r[s], '1', r['n'], 'C_GT/C_res/C_res-prime after REG', 'registration_states_bands_summary.csv',
                 r['subset_note'] or 'REG-A state: C_GT is an upward-biased value (oracle registration)')
         for s in ('n_positive', 'n_negative'):
-            reg(f'{k}.{s}', r[s], 'count', r['n'], 'C_GT/C_res/C_res-prime (4.5) after REG (4.6)', 'registration_states_bands_summary.csv',
+            reg(f'{k}.{s}', r[s], 'count', r['n'], 'C_GT/C_res/C_res-prime after REG', 'registration_states_bands_summary.csv',
                 r['subset_note'] or None)
     rf_script = str(HERE / 'run_ring_fidelity.py')
     with open(OUT / 'ring_fidelity_summary.csv', encoding='utf-8') as f:
@@ -219,18 +219,18 @@ def main():
                 for loc in ('16', '36', 'BAND_C', 'BAND_F', 'substitute'):
                     v = r.get(f'{q}_{loc}')
                     if v not in (None, ''):
-                        reg(f'{k}.{q}.{loc}', float(v), '1', 1, 'C_GT/C_res/C_res-prime (4.5)', 'ring_fidelity_summary.csv', 'unregistered, 116 nm C146', rf_script)
-            reg(f'{k}.P_GT36_over_P_GT16', float(r['P_GT36_over_P_GT16']), '1', None, 'P_GT (4.5)', 'ring_fidelity_summary.csv', None, rf_script)
+                        reg(f'{k}.{q}.{loc}', float(v), '1', 1, 'C_GT/C_res/C_res-prime', 'ring_fidelity_summary.csv', 'unregistered, 116 nm C146', rf_script)
+            reg(f'{k}.P_GT36_over_P_GT16', float(r['P_GT36_over_P_GT16']), '1', None, 'P_GT', 'ring_fidelity_summary.csv', None, rf_script)
             if r['substitute_ring_index'] != '':
-                reg(f'{k}.substitute_ring_index', int(r['substitute_ring_index']), 'index', None, 'P_GT (4.5)', 'ring_fidelity_summary.csv', None, rf_script)
+                reg(f'{k}.substitute_ring_index', int(r['substitute_ring_index']), 'index', None, 'P_GT', 'ring_fidelity_summary.csv', None, rf_script)
     with open(OUT / 'ring_fidelity_condition_summary.csv', encoding='utf-8') as f:
         for r in csv.DictReader(f):
             k = f"ring_fidelity.{r['condition']}.summary.{r['quantity']}.{r['location']}"
             for s in ('median_low', 'median_high', 'min', 'max'):
-                reg(f'{k}.{s}', float(r[s]), '1', int(r['n']), 'C_GT/C_res/C_res-prime (4.5)', 'ring_fidelity_condition_summary.csv',
+                reg(f'{k}.{s}', float(r[s]), '1', int(r['n']), 'C_GT/C_res/C_res-prime', 'ring_fidelity_condition_summary.csv',
                     'order-statistic median (two middle values for even n)', rf_script)
             for s in ('n_positive', 'n_negative'):
-                reg(f'{k}.{s}', int(r[s]), 'count', int(r['n']), 'C_GT/C_res/C_res-prime (4.5)', 'ring_fidelity_condition_summary.csv', None, rf_script)
+                reg(f'{k}.{s}', int(r[s]), 'count', int(r['n']), 'C_GT/C_res/C_res-prime', 'ring_fidelity_condition_summary.csv', None, rf_script)
     if FRAG.exists():
         FRAG.unlink()                                  # regenerated as a whole; keys are stable
     registry.register_many(ent, path=FRAG)

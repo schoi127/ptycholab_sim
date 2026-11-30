@@ -24,7 +24,7 @@ def main():
             kept = sorted(((-np.inf if c == 'S' else np.inf if c == 'L' else float(r[key + '_nm'])), d)
                           for r, c, d in zip(ps, cls, disp) if c != 'U')
             if n_u > n / 4:
-                med = 'not defined (U exceeds a quarter of the pairs; prereg 4.2)'
+                med = 'not defined (U exceeds a quarter of the pairs)'
             elif len(kept) % 2:
                 med = kept[len(kept) // 2][1]
             else:
@@ -35,17 +35,17 @@ def main():
                     groups[-1].append(v)
                 else:
                     groups.append([v])
-            row = dict(object=obj, region='C146 (116 nm grid, main region of prereg 4.12)', estimator_id=est, n_pairs=n, n_numeric=len(nums),
+            row = dict(object=obj, region='C146 (116 nm grid, main region)', estimator_id=est, n_pairs=n, n_numeric=len(nums),
                        n_S=cls.count('S'), n_L=cls.count('L'), n_U=n_u, n_after_U_removed=n - n_u, crossings_seed_order='; '.join(disp),
                        median_order_statistic=med, dip_groups='; '.join(f'{g[0]:.0f}-{g[-1]:.0f} nm (n={len(g)})' for g in groups) or 'none',
-                       interval='not given: fewer than 6 pairs (prereg 4.2)', RING_16_min=min(r16), RING_16_max=max(r16),
+                       interval='not given: fewer than 6 pairs', RING_16_min=min(r16), RING_16_max=max(r16),
                        rmse_full_C146_min_rad=min(rm), rmse_full_C146_max_rad=max(rm), label=LABEL, engine=ENGINE,
-                       note='S (bound) ranks shortest but does not mean best fidelity (prereg DESIGN CHOICE 9)')
+                       note='S (bound) ranks shortest but does not mean best fidelity')
             rows.append(row)
             k = f'phantom.{obj}.C146.summary.{est.replace("-", "_")}'
             for q, unit in (('crossings_seed_order', 'nm (display)'), ('median_order_statistic', 'nm (display)'), ('dip_groups', 'text'), ('n_U', 'count'), ('n_S', 'count')):
                 entries.append(dict(key=f'{k}.{q}', value=row[q], unit=unit, n=n, data_class='exploratory', engine=ENGINE, source_script=SCRIPT,
-                                    source_files=[str(OUT / 'phantom_object_summary.csv')], estimator_id=est, note='descriptive; not a decision of prereg 5.7'))
+                                    source_files=[str(OUT / 'phantom_object_summary.csv')], estimator_id=est, note='descriptive summary, not a prespecified decision'))
         k = f'phantom.{obj}.C146.summary'
         for q, v in (('rmse_full_min_rad', min(rm)), ('rmse_full_max_rad', max(rm)), ('RING_16_min', min(r16)), ('RING_16_max', max(r16))):
             entries.append(dict(key=f'{k}.{q}', value=v, unit='rad' if 'rmse' in q else '1', n=len(ps), data_class='exploratory', engine=ENGINE, source_script=SCRIPT,

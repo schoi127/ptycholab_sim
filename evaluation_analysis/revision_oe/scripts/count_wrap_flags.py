@@ -27,8 +27,8 @@ import evalchain as ec  # noqa: E402
 OUT = ec.ANALYSIS / 'wrap-flag'
 FRAGMENT = OUT / 'registry_fragment.json'
 SCRIPT = str(Path(__file__).resolve())
-LABEL = 'exploratory (already-seen data)'
-EST = 'WRAP-FLAG (amendment A-58 to prereg 4.5)'
+LABEL = 'exploratory (first-analysis data)'
+EST = 'WRAP-FLAG'
 
 
 def count(display, gt, mask, circ_error=None):
@@ -122,8 +122,8 @@ def main():
     gridtag = {'116 nm C146': 'C146', 'native C297': 'native_C297'}
     for r in ok:
         k = f"wrap_flag.expl.unit.{gridtag[r['grid']]}.{slug(r['unit'])}.{r['variant']}.{r['role']}"
-        note = ('error = aligned_display(phase) - GT phase inside the evaluation mask (prereg 4.5, amendment A-58); flagged reconstructions stay in the '
-                'statistics and the circular error of prereg 4.4 is unchanged')
+        note = ('error = aligned_display(phase) - GT phase inside the evaluation mask; flagged reconstructions stay in the '
+                'statistics and the circular phase error is unchanged')
         ent.append(dict(key=k + '.n_pixels_abs_error_gt_pi', value=r['n_pixels_abs_error_gt_pi_in_mask'], unit='count', n=1, data_class='exploratory',
                         engine='A100-cupy', source_script=SCRIPT, source_files=[str(OUT / 'wrap_flag_units.csv')], estimator_id=EST, note=note))
         ent.append(dict(key=k + '.max_abs_error_rad', value=r['max_abs_error_in_mask_rad'], unit='rad', n=1, data_class='exploratory',

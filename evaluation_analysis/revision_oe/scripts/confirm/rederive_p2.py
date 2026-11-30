@@ -203,7 +203,7 @@ def model_difference(arm, m0):
 def _control_of(row, rows, rd13='a'):
     """The standard first-analysis reconstruction of the same forward data."""
     if rd13 != 'a':
-        raise rc.RederiveError(f'reading RD-13 ({rd13}) is not implemented in the re-derivation; only (a)')
+        raise rc.RederiveError(f'rd13 ({rd13}) is not implemented; only (a), the first-analysis run of the same data')
     hit = [r for r in rows if r['engine_tag'] == 'C03' and r.get('forward_dir') == row.get('forward_dir')]
     return hit[0] if len(hit) == 1 else None
 
@@ -266,7 +266,7 @@ def run(rows, rd13, out_dir, O=None, log=print, groups=None):
     for k, v in drift_control(std, t2).items():
         stats['p2/drift_control/' + k] = v
     out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
-    doc = dict(schema=1, common_path=rc.COMMON_PATH, readings={'RD-13': rd13}, evaluated=sorted(done), stats=stats)
+    doc = dict(schema=1, common_path=rc.COMMON_PATH, readings={'p2_control_rule': rd13}, evaluated=sorted(done), stats=stats)
     tmp = out_dir / 'rederive_p2_stats.json.tmp'
     tmp.write_text(json.dumps(doc, indent=1, sort_keys=True, default=lambda o: o.item() if isinstance(o, np.generic) else str(o)))
     os.replace(tmp, out_dir / 'rederive_p2_stats.json')
@@ -283,7 +283,7 @@ def main(argv=None):
     ap.add_argument('--server-manifest', help='run list of the reconstruction server (default: newest returned list)')
     a = ap.parse_args(argv)
     rd = rc.READINGS
-    res = rm.build(a.c04, a.c03, a.server_manifest, None, None, None, None, rd['RD-01'], rd['RD-23'], rd['RD-33'])
+    res = rm.build(a.c04, a.c03, a.server_manifest, None, None, None, None, rd['loader_rule'], rd['pilot_pseedb_order'], rd['p4_truth_rule'])
     run(res['rows'], 'a', a.out)
     return 0
 

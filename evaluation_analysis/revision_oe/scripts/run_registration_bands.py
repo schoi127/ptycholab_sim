@@ -82,7 +82,7 @@ def main(cond):
         assert abs(real[..., 16].max() - pm['U_ringC_sup_upward_biased']) < 1e-9 and abs(real[..., 36].max() - pm['U_ringF_sup_upward_biased']) < 1e-9
         assert abs(zero[0][36] - pm['C_GT_ringF_unregistered']) < 1e-9
         base = dict(condition=cond, condition_no=condno, grid='116 nm C146', label=rl.EXPLORATORY, member=m['mid'], variant=m['variant'],
-                    series=m['series'], search_box='73 x 73 shifts, 11.6 nm step, +-417.6 nm (coarse box of prereg 4.6)')
+                    series=m['series'], search_box='73 x 73 shifts, 11.6 nm step, +-417.6 nm (coarse search box)')
         ratio = AR.Gp[0] / AR.Gp[0][16]
         for j in range(NB):
             if not valid[j]:

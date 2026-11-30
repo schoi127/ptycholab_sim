@@ -106,25 +106,26 @@ for d in map(Path, a.dirs):
                 fail(f"{d.name}: half-data exposure_fraction {at.get('exposure_fraction')} is not about 0.5")
             if not str(at.get("exposure_fraction_source", "")).startswith("count_stats.tsv"):
                 fail(f"{d.name}: exposure_fraction_source {at.get('exposure_fraction_source')!r} differs from "
-                     "c03 production (count_stats.tsv)")
+                     "the first analysis (count_stats.tsv)")
         elif d.name == "full" and xf != 1.0:
             fail(f"{d.name}: full-data exposure_fraction {at.get('exposure_fraction')} != 1")
         if at.get("half_dataset_independence_applied") != "False":
             fail(f"{d.name}: half_dataset_independence_applied={at.get('half_dataset_independence_applied')} "
-                 "(c03 production: False)")
+                 "(expected False, as in the first analysis)")
         for k in f:
             if f[k].dtype.kind in "fc" and not np.isfinite(f[k][()]).all():
                 fail(f"{d.name}: non-finite values in {k}")
         shim = at.get("cupy_version", "").startswith("numpy-shim")
         if a.engine == "A100-cupy" and shim:
-            fail(f"{d.name}: engine attribute says shim on an A100 job")
+            fail(f"{d.name}: cupy_version does not match the A100 engine of the job")
         if is_kernel_off and at.get("blur_aware_projection") != "False":
             fail(f"{d.name}: kernel-off config but blur_aware_projection={at.get('blur_aware_projection')}")
         if is_kernel_off and at.get("n_modes") != "1":
             fail(f"{d.name}: kernel-off single mode expected, n_modes={at.get('n_modes')}")
         if is_t2:                          # true-position run: positions start at the truth and stay fixed
             if at.get("position_refinement_enabled") != "False":
-                fail(f"{d.name}: T2 but position_refinement_enabled={at.get('position_refinement_enabled')}")
+                fail(f"{d.name}: true-position run but position_refinement_enabled="
+                     f"{at.get('position_refinement_enabled')}")
             hi, ri = tsv(d / "frame_corrections_initial.tsv")
             hf, rf = tsv(d / "frame_corrections_final.tsv")
             ix, iz, ii = hi.index("pos_corr_x_nm"), hi.index("pos_corr_z_nm"), hi.index("file_idx")
@@ -134,7 +135,7 @@ for d in map(Path, a.dirs):
             pf = np.array([[float(r[ix]), float(r[iz])] for r in rf])
             rec["max_abs_final_minus_initial_position_nm"] = float(np.abs(pf - pi).max())
             if np.abs(pf - pi).max() > 1e-6:
-                fail(f"{d.name}: T2 positions moved during the run")
+                fail(f"{d.name}: positions moved during a true-position run")
             if sidecar and Path(sidecar.group(1)).exists():
                 hs, rs = tsv(sidecar.group(1))
                 truth = {int(r[0]): (float(r[1]), float(r[2])) for r in rs}
@@ -143,5 +144,5 @@ for d in map(Path, a.dirs):
                 rec["max_abs_initial_plus_truth_shift_nm"] = float(dev)
                 rec["rms_initial_position_correction_nm"] = float(np.sqrt((pi ** 2).mean()))
                 if dev > 1e-3:
-                    fail(f"{d.name}: initial positions are not the disclosed truth (max dev {dev} nm)")
+                    fail(f"{d.name}: initial positions are not the true positions (max dev {dev} nm)")
 print(json.dumps(res))
